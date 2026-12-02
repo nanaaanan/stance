@@ -8,6 +8,7 @@
 | 단지 마스터 DDL     | `supabase/migrations/20260922115132_complex_master_tables.sql` |
 | 단지 명부 확장 DDL | `supabase/migrations/20261104223723_complex_registry_columns.sql` |
 | 단지 명부 읽기 뷰 DDL | `supabase/migrations/20261105224617_complex_registry_views.sql` |
+| 단지 좌표 DDL | `supabase/migrations/20261201001000_complex_coords.sql` |
 | 매매 파생값 DDL | `supabase/migrations/20261117000000_trade_stats.sql` |
 | 수집 건수 이력 뷰 DDL | `supabase/migrations/20260906092758_collect_count_history_view.sql` |
 | 설계 근거가 된 실측 | `data/recon-summary.md`                                 |
@@ -355,11 +356,17 @@ rent   (apt_seq, deal_date, exclu_use_ar, floor, deposit, monthly_rent)
 | `reb_complex_id` | `text` | `reb_complex(reb_complex_id)` 참조. N:1 허용, 삭제 제한. 미매칭이면 NULL |
 | `reb_fail_reason` | `text` | 단지 명부 층 매칭 실패 사유. 매칭되면 NULL |
 | `kapt_fail_reason` | `text` | K-apt 관리정보 층 매칭 실패 사유. 매칭되면 NULL |
+| `lat` `lon` | `numeric(10,7)` | 단지 위치의 위도와 경도(WGS84). 좌표를 찾지 못하면 NULL |
+| `coord_source` | `text` | 좌표를 가져온 곳. 지금은 `관리정보`(K-apt 관리정보 파일)뿐 |
 | `first_seen_at` `last_seen_at` | `timestamptz` | 처음 본 시각 / 마지막으로 본 시각 |
 
 `kapt_code`, `kapt_key`, `match_source` 는 셋이 모두 채워지거나 모두 NULL 이어야 한다. `road_key` 를 포함한 nullable 문자열에는 빈 문자열을 저장하지 않는다.
 
 `reb_complex_id` 에 참조 조회와 명부 공유 집계를 위한 인덱스가 있다. DB는 각 층의 번호와 실패 사유가 동시에 채워지는 것을 막는다. 기존 행의 확장 적용을 위해 둘 다 NULL은 허용하며, 적재기가 이번 입력 키에서 층별로 번호와 사유 중 정확히 하나가 있는지 사전 검사한다. 실패 사유는 `data/matching-failures.csv`에서 읽고 해소되면 NULL로 덮어쓴다. 사유 값 목록은 DB 제약이 아니라 적재기가 검사한다.
+
+좌표 세 칸은 `python3 scripts/coords.py`만 쓴다. 단지 마스터 적재는 이 칸을 보내지 않으므로 값이 그대로 남는다. 세 칸은 전부 채워지거나 전부 NULL이고, 위도는 33부터 39, 경도는 124부터 132 사이여야 한다. 이 범위 덕분에 위도와 경도를 바꿔 넣은 값은 저장되지 않는다.
+
+좌표는 `data/seoul-apt-info.csv`에서 가져온다(`좌표X`가 경도, `좌표Y`가 위도). `kapt_code`를 한 단지만 쓸 때에만 넣는다. 여러 단지가 같은 코드를 쓰면 떨어져 있는 단지들이 같은 좌표로 저장되므로 넣지 않는다. 스크립트는 DB의 값과 다른 단지만 고치기 때문에 다시 돌려도 결과가 같다. `--dry-run`을 붙이면 고칠 건수만 출력한다.
 
 ### reb_complex
 
