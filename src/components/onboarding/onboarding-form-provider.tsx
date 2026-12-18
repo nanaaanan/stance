@@ -1,9 +1,22 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import type { FirstHomeAnswer } from '@/lib/domain/budget-input'
+import {
+  firstIncompleteStep,
+  type OnboardingDraft,
+} from '@/lib/domain/onboarding-draft'
 import type { ViewpointAnswers } from '@/lib/domain/viewpoint'
+import { clearDraft, readDraft } from './draft-storage'
 
 // 작성 중인 값
 //   - 아직 고르지 않은 문항은 null
@@ -29,6 +42,46 @@ const DEFAULT_VALUES: OnboardingFormValues = {
   budget: { cash: '', income: '', existingDebt: '0', firstHome: null },
 }
 
+// 보존한 답의 처리 상태
+//   - checking: 저장소를 아직 읽지 않음. 서버가 그린 화면과 같은 상태
+//   - pending: 보존한 답이 있고 사용자가 아직 고르지 않음
+//   - ready: 이어서 하기나 처음부터를 골랐거나 보존한 답이 없음
+// pending에서 묻지 않고 폼에 채워 넣지 말 것
+//   - 다른 사람이 쓰던 브라우저일 수 있음
+export type DraftState =
+  | { status: 'checking' }
+  | { status: 'pending'; draft: OnboardingDraft }
+  | { status: 'ready'; resumedFromStep: number | null }
+
+type DraftContextValue = {
+  state: DraftState
+  // 보존한 답을 폼에 채우고 답할 차례인 단계 번호를 돌려줌
+  resume: () => number
+  startOver: () => void
+}
+
+const DraftContext = createContext<DraftContextValue | null>(null)
+
+export function useOnboardingDraft(): DraftContextValue {
+  const value = useContext(DraftContext)
+  if (value === null) {
+    throw new Error('OnboardingFormProvider 밖에서는 쓸 수 없음')
+  }
+  return value
+}
+
+const subscribeToNothing = () => () => {}
+
+function createInitialDraftReader() {
+  let cached: OnboardingDraft | null | undefined
+  return () => {
+    if (cached === undefined) {
+      cached = readDraft()
+    }
+    return cached
+  }
+}
+
 export function OnboardingFormProvider({ children }: { children: ReactNode }) {
   const form = useForm<OnboardingFormValues>({
     defaultValues: DEFAULT_VALUES,
@@ -36,6 +89,54 @@ export function OnboardingFormProvider({ children }: { children: ReactNode }) {
     //   - true면 화면에서 내려간 문항의 답이 지워짐
     shouldUnregister: false,
   })
+  const { setValue, getValues } = form
+  // 저장소는 브라우저에만 있어 서버에서는 읽지 않은 상태(undefined)로 그림
+  //   - 처음부터 읽은 값으로 그리면 서버가 그린 화면과 달라져 hydration 오류
+  //   - 들어왔을 때의 값을 한번만 읽음. 이후 이 화면이 쓰는 값은 다시 묻지 않음
+  const [readInitialDraft] = useState(createInitialDraftReader)
+  const initialDraft = useSyncExternalStore(
+    subscribeToNothing,
+    readInitialDraft,
+    () => undefined,
+  )
+  const [decision, setDecision] = useState<{
+    resumedFromStep: number | null
+  } | null>(null)
 
-  return <FormProvider {...form}>{children}</FormProvider>
+  const state = useMemo<DraftState>(() => {
+    if (initialDraft === undefined) {
+      return { status: 'checking' }
+    }
+    if (decision === null && initialDraft !== null) {
+      return { status: 'pending', draft: initialDraft }
+    }
+    return {
+      status: 'ready',
+      resumedFromStep: decision?.resumedFromStep ?? null,
+    }
+  }, [initialDraft, decision])
+
+  const resume = useCallback(() => {
+    if (state.status === 'pending') {
+      setValue('viewpoint', state.draft.viewpoint)
+      setDecision({ resumedFromStep: state.draft.step })
+    }
+    return firstIncompleteStep(getValues())
+  }, [state, setValue, getValues])
+
+  const startOver = useCallback(() => {
+    clearDraft()
+    setDecision({ resumedFromStep: null })
+  }, [])
+
+  const draftValue = useMemo(
+    () => ({ state, resume, startOver }),
+    [state, resume, startOver],
+  )
+
+  return (
+    <DraftContext.Provider value={draftValue}>
+      <FormProvider {...form}>{children}</FormProvider>
+    </DraftContext.Provider>
+  )
 }

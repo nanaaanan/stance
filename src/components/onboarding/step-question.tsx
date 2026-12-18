@@ -14,6 +14,7 @@ import {
   parseManwon,
   type BudgetAmountQuestionId,
 } from '@/lib/domain/budget-input'
+import { firstIncompleteStep } from '@/lib/domain/onboarding-draft'
 import {
   ONBOARDING_STEPS,
   TOTAL_STEPS,
@@ -23,7 +24,11 @@ import {
   VIEWPOINT_OPTIONS,
   isViewpointQuestionId,
 } from '@/lib/domain/viewpoint'
-import type { OnboardingFormValues } from './onboarding-form-provider'
+import { writeDraft } from './draft-storage'
+import {
+  useOnboardingDraft,
+  type OnboardingFormValues,
+} from './onboarding-form-provider'
 
 const HEADING_ID = 'onboarding-question'
 const HINT_ID = 'onboarding-hint'
@@ -31,23 +36,71 @@ const ERROR_ID = 'onboarding-error'
 const READBACK_ID = 'onboarding-readback'
 const UNIT_ID = 'onboarding-unit'
 
+// 보존한 답 이후의 단계에 들어왔을 때만 보이는 안내
+//   - 금액은 보존하지 않아 다시 받아야 함
+const REENTER_NOTICE =
+  '소득 정보는 대출 한도 계산에만 임시로 쓰고 보안상 저장하지 않습니다. 예산 설정을 마치려면 금액을 다시 한번 입력해 주세요.'
+
 // step은 서버가 주소에서 읽어 내려준 값
 //   - 여기서 주소를 다시 읽지 않음
 //   - 다시 읽으면 서버가 그린 진행률, 제목과 어긋날 수 있음
 export function StepQuestion({ step }: { step: number }) {
+  const router = useRouter()
+  const { state } = useOnboardingDraft()
+  const { control } = useFormContext<OnboardingFormValues>()
+  const [viewpoint, budget] = useWatch({
+    control,
+    name: ['viewpoint', 'budget'],
+  })
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const previousStep = useRef(step)
+  // 지금 보이는 화면. 묻는 화면이거나 n단계 질문
+  const view = state.status === 'pending' ? 'prompt' : step
+  const previousView = useRef(view)
   const question = ONBOARDING_STEPS[step - 1]
 
-  // 단계가 바뀌면 질문으로 초점 이동
+  // 앞 질문에 답하지 않은 단계의 주소는 답할 차례인 단계로 돌려보냄
+  //   - 답은 브라우저에만 있어 서버의 redirect로는 막을 수 없음
+  //   - 보존한 답을 어떻게 할지 정하기 전에는 판단하지 않음
+  const ready = state.status === 'ready'
+  const nextStep = firstIncompleteStep({ viewpoint, budget })
+  const blocked = ready && step > nextStep
+  useEffect(() => {
+    if (blocked) {
+      router.replace(stepHref(nextStep))
+    }
+  }, [blocked, nextStep, router])
+
+  // 관점 답과 지금 단계만 보존
+  //   - ready 전에 쓰면 보존해 둔 답을 빈 값으로 덮어씀
+  const { q1, q2, q3, q4 } = viewpoint
+  useEffect(() => {
+    if (ready && !blocked && (q1 || q2 || q3 || q4)) {
+      writeDraft({ step, viewpoint: { q1, q2, q3, q4 } })
+    }
+  }, [ready, blocked, step, q1, q2, q3, q4])
+
+  // 화면이 바뀌면 질문으로 초점 이동
   //   - Next.js는 화면을 바꿔도 초점을 누른 버튼에 그대로 둠
+  //   - 묻는 화면에서 같은 단계의 질문으로 돌아올 때는 누른 버튼이 사라짐
   //   - 처음 들어왔을 때는 옮기지 않음
   useEffect(() => {
-    if (previousStep.current !== step) {
-      previousStep.current = step
+    if (previousView.current !== view) {
+      previousView.current = view
       headingRef.current?.focus()
     }
-  }, [step])
+  }, [view])
+
+  if (state.status === 'pending') {
+    return <ResumePrompt />
+  }
+  if (blocked) {
+    return null
+  }
+
+  const resumedPastBudget =
+    state.status === 'ready' &&
+    state.resumedFromStep !== null &&
+    state.resumedFromStep > 5
 
   return (
     <div className="flex flex-col gap-8">
@@ -59,9 +112,71 @@ export function StepQuestion({ step }: { step: number }) {
       >
         {question.question}
       </h1>
+      {resumedPastBudget && isBudgetAmountQuestionId(question.id) ? (
+        <p className="rounded-lg bg-muted px-4 py-3 text-sm">
+          {REENTER_NOTICE}
+        </p>
+      ) : null}
       {/* key가 없으면 React가 앞 문항의 입력을 그대로 다시 씀
             - 여러 문항에 같은 값(unsure, yes)이 있어 체크 표시가 섞임 */}
       <StepInput key={question.id} step={step} questionId={question.id} />
+    </div>
+  )
+}
+
+function ResumePrompt() {
+  const router = useRouter()
+  const { state, resume, startOver } = useOnboardingDraft()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  // 질문이 있던 자리에 주소와 문서 제목이 그대로인 채 나타나는 화면
+  //   - 초점을 옮기지 않으면 화면을 보지 않는 사람은 바뀐 것을 알 수 없음
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [])
+
+  if (state.status !== 'pending') {
+    return null
+  }
+  const answeredCount = Object.values(state.draft.viewpoint).filter(
+    (answer) => answer !== null,
+  ).length
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-2xl font-bold outline-none"
+        >
+          이전에 고른 답이 있습니다
+        </h1>
+        <p className="text-muted-foreground">
+          관점 질문 4개 중 {answeredCount}개의 답이 이 브라우저에 남아 있습니다.
+          금액은 남기지 않습니다.
+        </p>
+      </div>
+      <div className="flex flex-col gap-3">
+        <Button
+          type="button"
+          size="lg"
+          onClick={() => router.replace(stepHref(resume()))}
+        >
+          이어서 하기
+        </Button>
+        <Button
+          type="button"
+          size="lg"
+          variant="outline"
+          onClick={() => {
+            startOver()
+            router.replace(stepHref(1))
+          }}
+        >
+          처음부터 하기
+        </Button>
+      </div>
     </div>
   )
 }
