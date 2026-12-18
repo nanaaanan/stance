@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { JourneyMap } from '@/components/journey-map'
 import { buttonVariants } from '@/components/ui/button'
+import { stepHref } from '@/lib/domain/onboarding'
 
 export default function Home() {
   return (
@@ -17,14 +18,7 @@ export default function Home() {
       <JourneyMap />
 
       <div className="flex justify-center">
-        {/* prefetch 끔
-            - 화면이 아직 없는 주소. 켜 두면 운영 환경에서 미리 불러오기 요청이 404
-            - 온보딩 화면을 추가하는 작업에서 이 속성 제거 */}
-        <Link
-          href="/onboarding"
-          prefetch={false}
-          className={buttonVariants({ size: 'lg' })}
-        >
+        <Link href={stepHref(1)} className={buttonVariants({ size: 'lg' })}>
           시작하기
         </Link>
       </div>
