@@ -27,22 +27,33 @@ RENT_RESULT = {
     "rents_without_complex": 6,
     "ungrouped_rent_count": 4,
 }
+NEAREST_RESULT = {
+    "refreshed_at": "2026-11-25T00:00:09+00:00",
+    "complex_with_coord": 8,
+    "inserted_rows": 1,
+    "updated_rows": 2,
+    "deleted_rows": 0,
+    "max_station_m": 2882,
+    "max_school_m": 1735,
+}
 TRADE_CALL = call("POST", "rpc/refresh_trade_stats", "url", "key", body={})
 RENT_CALL = call("POST", "rpc/refresh_rent_stats", "url", "key", body={})
+NEAREST_CALL = call("POST", "rpc/refresh_complex_nearest", "url", "key", body={})
 
 
 class RefreshStatsTest(unittest.TestCase):
-    def test_success_calls_trade_then_rent_and_prints_each_result(self):
+    def test_success_calls_trade_rent_nearest_in_order_and_prints_each_result(self):
         with (
             patch.object(refresh_stats, "_sb_config", return_value=("url", "key")),
             patch.object(refresh_stats, "_sb_request",
-                         side_effect=[TRADE_RESULT, RENT_RESULT]) as request,
-            patch.object(refresh_stats.time, "monotonic", side_effect=[10.0, 16.84, 20.0, 23.21]),
+                         side_effect=[TRADE_RESULT, RENT_RESULT, NEAREST_RESULT]) as request,
+            patch.object(refresh_stats.time, "monotonic",
+                         side_effect=[10.0, 16.84, 20.0, 23.21, 30.0, 30.42]),
             redirect_stdout(io.StringIO()) as output,
             redirect_stderr(io.StringIO()) as errors,
         ):
             self.assertEqual(refresh_stats.main(), 0)
-        self.assertEqual(request.call_args_list, [TRADE_CALL, RENT_CALL])
+        self.assertEqual(request.call_args_list, [TRADE_CALL, RENT_CALL, NEAREST_CALL])
         self.assertEqual(output.getvalue().splitlines(), [
             "refresh_trade_stats",
             *(f"{key} {value}" for key, value in TRADE_RESULT.items()),
@@ -50,6 +61,9 @@ class RefreshStatsTest(unittest.TestCase):
             "refresh_rent_stats",
             *(f"{key} {value}" for key, value in RENT_RESULT.items()),
             "elapsed_sec 3.2",
+            "refresh_complex_nearest",
+            *(f"{key} {value}" for key, value in NEAREST_RESULT.items()),
+            "elapsed_sec 0.4",
         ])
         self.assertEqual(errors.getvalue(), "")
 
@@ -87,6 +101,26 @@ class RefreshStatsTest(unittest.TestCase):
         self.assertEqual(output.getvalue().splitlines()[-1], "elapsed_sec 6.8")
         self.assertEqual(
             errors.getvalue(), "refresh_rent_stats status=500 제한 시간 초과\nelapsed_sec 25.0\n"
+        )
+
+    def test_nearest_failure_keeps_both_stats_output_and_exits_with_one(self):
+        with (
+            patch.object(refresh_stats, "_sb_config", return_value=("url", "key")),
+            patch.object(refresh_stats, "_sb_request", side_effect=[
+                TRADE_RESULT, RENT_RESULT,
+                refresh_stats.SupabaseError(500, "place에 역이나 초등학교가 없음")]) as request,
+            patch.object(refresh_stats.time, "monotonic",
+                         side_effect=[10.0, 16.84, 20.0, 23.21, 30.0, 30.42]),
+            redirect_stdout(io.StringIO()) as output,
+            redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.assertEqual(refresh_stats.main(), 1)
+        self.assertEqual(request.call_args_list, [TRADE_CALL, RENT_CALL, NEAREST_CALL])
+        self.assertIn("refresh_rent_stats", output.getvalue().splitlines())
+        self.assertNotIn("refresh_complex_nearest", output.getvalue().splitlines())
+        self.assertEqual(
+            errors.getvalue(),
+            "refresh_complex_nearest status=500 place에 역이나 초등학교가 없음\nelapsed_sec 0.4\n",
         )
 
     def test_missing_configuration_keeps_existing_exit_and_does_not_request(self):

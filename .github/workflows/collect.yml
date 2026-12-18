@@ -109,13 +109,26 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python3 scripts/area.py
       - name: 단지 마스터 적재
+        id: load_complex
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python3 scripts/load_complex.py
+      # 적재 뒤, 파생값 갱신 앞
+      #   - 적재가 단지의 kapt_code를 바꾸면 좌표도 따라 바뀌어야 함
+      #   - 파생값 갱신의 거리 계산이 그날의 좌표를 읽음
+      - name: 단지 좌표
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 scripts/coords.py
       # shell: bash 는 pipefail 을 켬
       #   - 없으면 갱신이 실패해도 tee 때문에 성공으로 보임
+      # 좌표 단계가 실패해도 적재가 성공했으면 실행
+      #   - 매매와 전월세 파생값은 좌표와 무관
+      #   - job은 좌표 단계의 실패로 실패 처리되어 알림은 그대로 감
       - name: 파생값 갱신
+        if: ${{ !cancelled() && steps.load_complex.outcome == 'success' }}
         shell: bash
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
