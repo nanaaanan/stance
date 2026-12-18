@@ -17,10 +17,13 @@ export const ONBOARDING_STEPS = [
     question:
       '이 집을 5년 뒤에 판다면, 매수자에게 어떻게 소개할지 떠오르시나요?',
   },
-  { id: 'q5', question: '지금 쓸 수 있는 보유 현금 (전세보증금 포함)' },
-  { id: 'q6', question: '세전 연소득' },
-  { id: 'q7', question: '기존 대출 연간 원리금 상환액' },
-  { id: 'q8', question: '생애 첫 주택 구입 여부' },
+  { id: 'q5', question: '지금 쓸 수 있는 현금은 얼마인가요?' },
+  { id: 'q6', question: '세전 연소득은 얼마인가요?' },
+  {
+    id: 'q7',
+    question: '기존 대출로 한 해에 갚는 원금과 이자는 얼마인가요?',
+  },
+  { id: 'q8', question: '이번이 생애 첫 주택 구입인가요?' },
 ] as const
 
 export const TOTAL_STEPS = ONBOARDING_STEPS.length
