@@ -9,6 +9,7 @@
 | 단지 명부 확장 DDL | `supabase/migrations/20261104223723_complex_registry_columns.sql` |
 | 단지 명부 읽기 뷰 DDL | `supabase/migrations/20261105224617_complex_registry_views.sql` |
 | 단지 좌표 DDL | `supabase/migrations/20261201001000_complex_coords.sql` |
+| 역, 초등학교 위치와 최근접 거리 DDL | `supabase/migrations/20261218001000_complex_nearest.sql` |
 | 매매 파생값 DDL | `supabase/migrations/20261117000000_trade_stats.sql` |
 | 수집 건수 이력 뷰 DDL | `supabase/migrations/20260906092758_collect_count_history_view.sql` |
 | 설계 근거가 된 실측 | `data/recon-summary.md`                                 |
@@ -43,7 +44,7 @@
 
 <br/>
 
-## 테이블 10개와 관계
+## 테이블 12개와 관계
 
 ```
                   수집 배치 (Python)
@@ -81,6 +82,8 @@
 | `trade_group_stats` | 단지의 표시 그룹 1개 | 갱신 함수가 전체 교체 |
 | `trade_complex_stats` | 단지의 매매 건수와 회전율 재료 | 갱신 함수가 전체 교체 |
 | `rent_group_stats` | 단지의 표시그룹 1개의 전월세 파생값 | 갱신 함수가 전체 교체 |
+| `place` | 역 1개(노선마다 따로) 또는 초등학교 1개 | 적재 스크립트가 달라진 행만 고침 |
+| `complex_nearest` | 좌표가 있는 단지 1개의 가장 가까운 역과 초등학교 | 갱신 함수가 달라진 행만 고침 |
 
 `collect_count_history`는 `collect_run`에서 첫 관측과 건수 변화 시점을 읽는 뷰다. 별도로 저장하지 않는다. `group_jeonse_ratio_view`는 매매와 전월세 파생값 표를 이어 전세가율을 내는 뷰다.
 
@@ -709,6 +712,64 @@ trg_rent_keep_filled
 
 <br/>
 
+### place
+
+역과 초등학교의 위치다. `python3 scripts/places.py`가 `data/places.csv`를 적재한다.
+
+| 컬럼 | 타입 | 비고 |
+| --- | --- | --- |
+| `place_id` | `text` | PK. 초등학교는 원본의 학교ID, 역은 `노선명:역사명` |
+| `kind` | `text` | `역` 또는 `초등학교` |
+| `name` | `text` | 화면에 보이는 이름. 역은 괄호 설명을 떼고 `역`으로 끝나게 맞춘 값 |
+| `line` | `text` | 역의 노선명. 초등학교는 NULL |
+| `lat` `lon` | `numeric(10,7)` | 위도와 경도(WGS84). 범위 제약은 `complex`와 같음 |
+| `geog` | `geography(Point, 4326)` | `lat`, `lon`에서 만들어지는 칸. 적재할 때 보내지 않는다 |
+
+- 환승역은 노선마다 한 행이다. 노선에 따라 승강장 자리가 수백 m 떨어진 역이 있어 합치지 않는다. 이름이 같은 다른 역(2호선 신촌역과 경의중앙선 신촌역)도 있으므로 화면은 `name`과 `line`을 함께 보인다
+- 서울과 그 둘레(위도 37.2부터 37.9, 경도 126.5부터 127.5)만 담는다. 시 경계의 단지는 경기도의 역이나 학교가 더 가까울 수 있다
+- 초등학교는 원본에서 운영 중인 학교만 담는다
+- `kind`마다 `geog`의 부분 GiST 인덱스가 있다
+- PostGIS는 `extensions` 스키마에 설치한다. `public`에 두면 `spatial_ref_sys` 표가 API로 노출된다
+
+`data/places.csv`는 `python3 scripts/places.py --build --stations 원본.xlsx --schools 원본.csv`로 만든다. 원본은 공공데이터포털의 전국도시철도역사정보표준데이터(국가철도공단, `전체_도시철도역사정보_20260630.xlsx`)와 전국초중등학교위치표준데이터(한국교육시설안전원, `한국교육시설안전원_초중등학교위치.csv`)이고 저장소에 두지 않는다. 스크립트에 두 원본의 SHA-256이 적혀 있어 다른 판을 넣으면 멈춘다.
+
+역 원본에는 좌표가 이웃 역의 자리에 찍힌 행이 있다. 4호선 이촌과 5호선 마곡 두 건은 서울교통공사 좌표 파일의 값으로 바꾸고, 값은 스크립트의 상수에 있다. 같은 노선의 다른 역이 200m 안에 있으면 생성이 멈추므로 새 판에서 같은 오류가 생기면 걸린다.
+
+파일에서 빠진 `place_id`가 DB에 남아 있으면 적재는 아무것도 쓰지 않고 멈춘다. `complex_nearest`가 그 행을 참조할 수 있어 스크립트가 지우지 않는다. 수집 워크플로가 돌지 않을 때 아래 순서로 처리한다.
+
+1. SQL Editor에서 그 장소를 참조하는 거리 행을 지우고 장소를 지운다
+
+```sql
+begin;
+delete from public.complex_nearest
+  where station_id in ('지울 place_id') or school_id in ('지울 place_id');
+delete from public.place where place_id in ('지울 place_id');
+commit;
+```
+
+2. `python3 scripts/places.py`로 새 파일을 적재한다
+3. `python3 scripts/refresh_stats.py`로 거리를 다시 계산한다. 1에서 지운 단지의 행이 새 장소로 다시 생긴다
+
+### complex_nearest
+
+좌표가 있는 단지마다 가장 가까운 역과 초등학교를 담는다. 좌표가 없는 단지는 행이 없다. 거리를 0이나 NULL로 채운 행은 두지 않는다.
+
+| 컬럼 | 타입 | 비고 |
+| --- | --- | --- |
+| `apt_seq` | `text` | PK. `complex(apt_seq)` 참조 |
+| `station_id` | `text` | 가장 가까운 역. `place(place_id)` 참조 |
+| `station_m` | `integer` | 그 역까지의 직선거리(m) |
+| `school_id` | `text` | 가장 가까운 초등학교. `place(place_id)` 참조 |
+| `school_m` | `integer` | 그 학교까지의 직선거리(m) |
+| `refreshed_at` | `timestamptz` | 이 행의 값이 마지막으로 바뀐 시각 |
+
+- 거리는 구면 위의 직선거리다. 걷는 거리가 아니고, 도보 시간으로 바꾼 값도 저장하지 않는다
+- 가장 가까운 초등학교는 배정 학교가 아니다. 배정은 통학구역으로 정해진다
+- 찾기(`<->`)와 저장(`st_distance(a, b, false)`)을 모두 구면으로 한다. `st_distance`의 기본값인 타원체와 섞으면 인덱스가 찾은 1위가 저장할 거리의 1위와 다를 수 있다
+- 같은 자리에 있는 장소가 여럿이면 `place_id`가 앞서는 쪽을 고른다
+- `refresh_complex_nearest()`가 계산한다. 달라진 행만 고치고, 좌표가 사라진 단지의 행은 지운다. `place`에 역이나 초등학교가 하나도 없으면 예외로 멈춘다
+- 매일 갱신에서는 단지 마스터 적재, `coords.py`, `refresh_stats.py` 순서로 돈다. 좌표가 먼저 맞춰져야 그날의 좌표로 거리를 잰다
+
 ## 정제 규칙이 어디서 도는가
 
 같은 "정제"라도 도는 자리가 다르다. 새 규칙을 넣을 때 어느 쪽인지 먼저 정한다.
@@ -743,16 +804,19 @@ trg_rent_keep_filled
 | `collect_count_history` (뷰)    | 접근 불가                       | 읽기만                      |
 | `trade_group_stats` `trade_complex_stats` `rent_group_stats` | 읽기만 | 읽기만. 쓰기는 갱신 함수 내부에서만 |
 | `group_jeonse_ratio_view` (뷰) | 읽기만 | 읽기만 |
+| `place` | 읽기만 | 읽기, 넣기, 고치기 |
+| `complex_nearest` | 읽기만 | 읽기만. 쓰기는 갱신 함수 내부에서만 |
 
 | 함수 | anon / authenticated | service_role |
 | --- | --- | --- |
 | `trade_stat_reason(boolean, boolean, text, text)` | 실행 불가 | 실행 가능 |
 | `refresh_trade_stats()` | 실행 불가 | 실행 가능 |
 | `refresh_rent_stats()` | 실행 불가 | 실행 가능 |
+| `refresh_complex_nearest()` | 실행 불가 | 실행 가능 |
 
-세 함수는 PUBLIC, anon, authenticated의 실행 권한을 회수한 뒤 service_role에만 실행 권한을 준다. 갱신 함수는 소유자 권한(`security definer`)으로 실행하며 `search_path = ''`로 고정하고 본문의 테이블과 함수에 `public.`을 붙인다.
+네 함수는 PUBLIC, anon, authenticated의 실행 권한을 회수한 뒤 service_role에만 실행 권한을 준다. 갱신 함수는 소유자 권한(`security definer`)으로 실행하며 `search_path = ''`로 고정하고 본문의 테이블과 함수에 `public.`을, PostGIS의 함수와 연산자에 `extensions.`을 붙인다.
 
-- RLS는 10개 테이블 모두 켠다. `trade`/`rent`/`complex`/`complex_area`/`reb_complex`/`trade_group_stats`/`trade_complex_stats`/`rent_group_stats`에 전체 읽기 정책을 둔다
+- RLS는 12개 테이블 모두 켠다. `trade`/`rent`/`complex`/`complex_area`/`reb_complex`/`trade_group_stats`/`trade_complex_stats`/`rent_group_stats`/`place`/`complex_nearest`에 전체 읽기 정책을 둔다
 - `anon` 을 넣는 이유: 익명 세션 발급이 끝나기 전에 데이터를 요청하는 구간이 있고, 그때 역할은 `authenticated` 가 아니라 `anon` 이다
 - 수집 스크립트에 **DELETE 를 주지 않는다.** 이 설계는 upsert 와 표시만 쓰므로 지울 일이 없다. 권한이 없으면 실수도 없다
 - Supabase 는 새 테이블에 권한을 자동으로 주므로 `revoke` 를 먼저 하고 `grant` 한다. `grant` 는 더하기만 하기 때문이다

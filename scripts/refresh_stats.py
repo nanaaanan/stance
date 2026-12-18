@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""매매와 전월세 파생값을 DB 함수로 한 번씩 갱신한다."""
+"""매매와 전월세 파생값, 가장 가까운 역과 초등학교를 DB 함수로 한 번씩 갱신한다."""
 
 import sys
 import time
@@ -9,7 +9,10 @@ from collect import SupabaseError, _sb_config, _sb_request
 # 매매를 먼저 갱신
 #   - 전세가율 뷰는 창이 같은 두 표만 이음
 #   - 앞이 실패하면 뒤를 부르지 않아 둘이 같은 창에 머묾
-FUNCTIONS = ("refresh_trade_stats", "refresh_rent_stats")
+# 거리는 마지막
+#   - 앞의 두 표와 무관해 거리 갱신이 실패해도 파생값은 이미 갱신된 상태
+#   - 워크플로에서 이 스크립트보다 coords.py가 먼저 돌아야 그날 바뀐 좌표로 계산
+FUNCTIONS = ("refresh_trade_stats", "refresh_rent_stats", "refresh_complex_nearest")
 
 
 def main() -> int:
