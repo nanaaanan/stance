@@ -61,3 +61,6 @@ _spec.md
 
 # macOS
 .DS_Store
+
+# next dev가 만들고 지워도 다시 만드는 파일
+AGENTS.md

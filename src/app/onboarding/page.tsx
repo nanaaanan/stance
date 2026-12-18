@@ -1,13 +1,7 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { buttonVariants } from '@/components/ui/button'
-import {
-  ONBOARDING_STEPS,
-  TOTAL_STEPS,
-  parseStep,
-  stepHref,
-} from '@/lib/domain/onboarding'
+import { StepQuestion } from '@/components/onboarding/step-question'
+import { TOTAL_STEPS, parseStep, stepHref } from '@/lib/domain/onboarding'
 
 // 단계마다 다른 제목
 //   - Next.js는 화면이 바뀔 때 문서 제목을 스크린리더에 읽어 줌
@@ -35,8 +29,6 @@ export default async function OnboardingPage({
     redirect(stepHref(1))
   }
 
-  const current = ONBOARDING_STEPS[step - 1]
-
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-10 md:py-14">
       <div className="flex flex-col gap-2">
@@ -59,28 +51,13 @@ export default async function OnboardingPage({
         </div>
       </div>
 
-      <h1 className="text-2xl font-bold">{current.question}</h1>
+      <StepQuestion step={step} />
 
-      <nav aria-label="단계 이동" className="flex items-center justify-between">
-        {step > 1 ? (
-          <Link
-            href={stepHref(step - 1)}
-            className={buttonVariants({ variant: 'outline', size: 'lg' })}
-          >
-            이전
-          </Link>
-        ) : (
-          <span />
-        )}
-        {step < TOTAL_STEPS ? (
-          <Link
-            href={stepHref(step + 1)}
-            className={buttonVariants({ size: 'lg' })}
-          >
-            다음
-          </Link>
-        ) : null}
-      </nav>
+      <noscript>
+        <p className="text-sm text-muted-foreground">
+          이 화면은 자바스크립트를 켜야 답을 고르고 다음으로 갈 수 있습니다.
+        </p>
+      </noscript>
     </div>
   )
 }
