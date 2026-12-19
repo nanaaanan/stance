@@ -61,6 +61,30 @@ describe('잘못 적힌 값', () => {
     ).toThrow('우대')
   })
 
+  it('세율을 소수 셋째 자리까지 적음', () => {
+    expect(
+      load((raw) => {
+        raw.regulation.cost.ruralSpecialTax.ratePercent = 0.225
+      }),
+    ).toThrow('cost.ruralSpecialTax.ratePercent')
+  })
+
+  it.each([1, 11])('취득세율 반올림 자릿수가 %i', (digits) => {
+    expect(
+      load((raw) => {
+        raw.regulation.cost.acquisitionTax.midFormula.roundDecimals = digits
+      }),
+    ).toThrow('roundDecimals')
+  })
+
+  it('취득세 산식의 숫자가 정수가 아님', () => {
+    expect(
+      load((raw) => {
+        raw.regulation.cost.acquisitionTax.midFormula.priceMultiplier = 2.5
+      }),
+    ).toThrow('priceMultiplier')
+  })
+
   it('음수 비율', () => {
     expect(
       load((raw) => {

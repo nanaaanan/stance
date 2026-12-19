@@ -15,6 +15,13 @@ const percent = z.number().min(0).max(100)
 //   - 한도 계산이 정수 나눗셈으로 1만원까지 정확해야 함
 //   - 0.2% 같은 세율에는 쓰지 않음
 const wholePercent = z.int().min(1).max(100)
+// 세율과 요율 전용
+//   - 부대비용 계산이 소수 둘째 자리까지만 읽음
+//   - 그보다 잘게 적은 값은 조용히 반올림되므로 여기서 막음
+const ratePercent = percent.refine(
+  (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-9,
+  '소수 둘째 자리까지만 적을 수 있음',
+)
 const manwon = z.int().positive()
 const date = z.iso.date()
 
@@ -60,7 +67,7 @@ const amountCapTier = z.strictObject({
 
 const brokerageTier = z.strictObject({
   priceUnderManwon: manwon.nullable(),
-  ratePercent: percent,
+  ratePercent,
   capManwon: manwon.nullable(),
 })
 
@@ -124,16 +131,19 @@ const regulationSchema = z.strictObject({
   cost: z.strictObject({
     acquisitionTax: z
       .strictObject({
-        lowRatePercent: percent,
+        lowRatePercent: ratePercent,
         lowUpToManwon: manwon,
         midFormula: z.strictObject({
-          priceMultiplier: z.number().positive(),
+          priceMultiplier: z.int().positive(),
           priceDivisorManwon: manwon,
-          minus: z.number(),
-          roundDecimals: z.int().min(0),
+          minus: z.int(),
+          // 세율을 소수로 적었을 때 남기는 자릿수
+          //   - 2보다 작으면 1%와 3%가 같은 값으로 뭉개짐
+          //   - 10을 넘으면 계산에 쓰는 10의 거듭제곱이 정확한 정수가 아님
+          roundDecimals: z.int().min(2).max(10),
         }),
         midUpToManwon: manwon,
-        highRatePercent: percent,
+        highRatePercent: ratePercent,
         basis: z.string().min(1),
         effectiveDate: date.nullable(),
       })
@@ -154,13 +164,13 @@ const regulationSchema = z.strictObject({
         },
       ),
     localEducationTax: z.strictObject({
-      acquisitionRateSharePercent: percent,
-      ratePercent: percent,
+      acquisitionRateSharePercent: ratePercent,
+      ratePercent,
       basis: z.string().min(1),
       effectiveDate: date.nullable(),
     }),
     ruralSpecialTax: z.strictObject({
-      ratePercent: percent,
+      ratePercent,
       appliesAboveExclusiveAreaM2: z.number().positive(),
       basis: z.string().min(1).nullable(),
       effectiveDate: date.nullable(),
