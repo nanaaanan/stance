@@ -45,3 +45,5 @@ export function parseStep(raw: string | string[] | undefined): number | null {
 export function stepHref(step: number): string {
   return `/onboarding?step=${step}`
 }
+
+export const RESULT_HREF = '/onboarding/result'

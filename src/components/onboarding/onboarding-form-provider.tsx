@@ -11,11 +11,12 @@ import {
 } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import type { FirstHomeAnswer } from '@/lib/domain/budget-input'
+import type { BudgetRequest, BudgetResponse } from '@/lib/domain/budget-request'
 import {
   firstIncompleteStep,
   type OnboardingDraft,
 } from '@/lib/domain/onboarding-draft'
-import type { ViewpointAnswers } from '@/lib/domain/viewpoint'
+import type { Lean, ViewpointAnswers } from '@/lib/domain/viewpoint'
 import { clearDraft, readDraft } from './draft-storage'
 
 // 작성 중인 값
@@ -29,6 +30,8 @@ import { clearDraft, readDraft } from './draft-storage'
 //   - 수로 바꾸는 곳은 parseManwon 하나
 export type OnboardingFormValues = {
   viewpoint: { [K in keyof ViewpointAnswers]: ViewpointAnswers[K] | null }
+  // 결과 화면에서 사용자가 직접 고른 관점
+  chosenDirection: Lean | null
   budget: {
     cash: string
     income: string
@@ -39,6 +42,7 @@ export type OnboardingFormValues = {
 
 const DEFAULT_VALUES: OnboardingFormValues = {
   viewpoint: { q1: null, q2: null, q3: null, q4: null },
+  chosenDirection: null,
   budget: { cash: '', income: '', existingDebt: '0', firstHome: null },
 }
 
@@ -64,6 +68,30 @@ const DraftContext = createContext<DraftContextValue | null>(null)
 
 export function useOnboardingDraft(): DraftContextValue {
   const value = useContext(DraftContext)
+  if (value === null) {
+    throw new Error('OnboardingFormProvider 밖에서는 쓸 수 없음')
+  }
+  return value
+}
+
+// 계산을 마친 예산
+//   - 어떤 입력으로 계산했는지를 함께 둠
+//   - 결과 화면은 지금의 입력과 같을 때만 이 값을 보임
+// 브라우저 저장소에 넣지 말 것
+//   - 입력에 소득과 대출 상환액이 들어 있음
+export type BudgetOutcome = { request: BudgetRequest; result: BudgetResponse }
+
+type BudgetOutcomeContextValue = {
+  outcome: BudgetOutcome | null
+  setOutcome: (outcome: BudgetOutcome) => void
+}
+
+const BudgetOutcomeContext = createContext<BudgetOutcomeContextValue | null>(
+  null,
+)
+
+export function useBudgetOutcome(): BudgetOutcomeContextValue {
+  const value = useContext(BudgetOutcomeContext)
   if (value === null) {
     throw new Error('OnboardingFormProvider 밖에서는 쓸 수 없음')
   }
@@ -119,6 +147,7 @@ export function OnboardingFormProvider({ children }: { children: ReactNode }) {
   const resume = useCallback(() => {
     if (state.status === 'pending') {
       setValue('viewpoint', state.draft.viewpoint)
+      setValue('chosenDirection', state.draft.chosenDirection)
       setDecision({ resumedFromStep: state.draft.step })
     }
     return firstIncompleteStep(getValues())
@@ -129,6 +158,9 @@ export function OnboardingFormProvider({ children }: { children: ReactNode }) {
     setDecision({ resumedFromStep: null })
   }, [])
 
+  const [outcome, setOutcome] = useState<BudgetOutcome | null>(null)
+  const outcomeValue = useMemo(() => ({ outcome, setOutcome }), [outcome])
+
   const draftValue = useMemo(
     () => ({ state, resume, startOver }),
     [state, resume, startOver],
@@ -136,7 +168,9 @@ export function OnboardingFormProvider({ children }: { children: ReactNode }) {
 
   return (
     <DraftContext.Provider value={draftValue}>
-      <FormProvider {...form}>{children}</FormProvider>
+      <BudgetOutcomeContext.Provider value={outcomeValue}>
+        <FormProvider {...form}>{children}</FormProvider>
+      </BudgetOutcomeContext.Provider>
     </DraftContext.Provider>
   )
 }

@@ -11,6 +11,7 @@ import {
 const full: OnboardingDraft = {
   step: 6,
   viewpoint: { q1: 'yes', q2: 'limit', q3: 'unsure', q4: 'not_yet' },
+  chosenDirection: null,
 }
 
 const stored = (value: unknown) => JSON.stringify(value)
@@ -24,15 +25,25 @@ describe('serializeDraft와 parseDraft', () => {
     const partial: OnboardingDraft = {
       step: 2,
       viewpoint: { q1: 'no', q2: null, q3: null, q4: null },
+      chosenDirection: null,
     }
     expect(parseDraft(serializeDraft(partial))).toEqual(partial)
   })
 
-  it('저장하는 글자는 버전, 단계, 관점 답뿐이다', () => {
+  it.each(['residence', 'asset'] as const)(
+    '직접 고른 관점 %s도 그대로 읽는다',
+    (chosenDirection) => {
+      const chosen: OnboardingDraft = { ...full, chosenDirection }
+      expect(parseDraft(serializeDraft(chosen))).toEqual(chosen)
+    },
+  )
+
+  it('저장하는 글자는 버전, 단계, 관점 답, 고른 관점뿐이다', () => {
     expect(JSON.parse(serializeDraft(full))).toEqual({
-      version: 1,
+      version: 2,
       step: 6,
       viewpoint: full.viewpoint,
+      chosenDirection: null,
     })
   })
 
@@ -53,7 +64,12 @@ describe('serializeDraft와 parseDraft', () => {
 })
 
 describe('parseDraft가 버리는 값', () => {
-  const base = { version: 1, step: 3, viewpoint: full.viewpoint }
+  const base = {
+    version: 2,
+    step: 3,
+    viewpoint: full.viewpoint,
+    chosenDirection: null,
+  }
 
   it.each([
     ['없음', null],
@@ -61,14 +77,16 @@ describe('parseDraft가 버리는 값', () => {
     ['JSON이 아닌 글자', '{version:1'],
     ['null', 'null'],
     ['배열', '[]'],
-    ['다른 버전', stored({ ...base, version: 2 })],
-    ['버전 없음', stored({ step: 3, viewpoint: full.viewpoint })],
+    ['옛 버전', stored({ ...base, version: 1 })],
+    ['버전 없음', stored({ ...base, version: undefined })],
     ['단계 0', stored({ ...base, step: 0 })],
     ['단계 9', stored({ ...base, step: 9 })],
     ['소수 단계', stored({ ...base, step: 2.5 })],
     ['글자 단계', stored({ ...base, step: '3' })],
-    ['단계 없음', stored({ version: 1, viewpoint: full.viewpoint })],
-    ['관점 없음', stored({ version: 1, step: 3 })],
+    ['단계 없음', stored({ ...base, step: undefined })],
+    ['관점 답 없음', stored({ ...base, viewpoint: undefined })],
+    ['고른 관점 칸 없음', stored({ ...base, chosenDirection: undefined })],
+    ['목록에 없는 관점', stored({ ...base, chosenDirection: 'undecided' })],
     [
       '목록에 없는 답',
       stored({ ...base, viewpoint: { ...full.viewpoint, q1: 'maybe' } }),

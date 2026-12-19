@@ -4,6 +4,7 @@ import {
   TOTAL_STEPS,
   parseStep,
   stepHref,
+  RESULT_HREF,
 } from './onboarding'
 
 describe('parseStep', () => {
@@ -63,5 +64,11 @@ describe('ONBOARDING_STEPS', () => {
   it('8단계이고 id가 겹치지 않는다', () => {
     expect(TOTAL_STEPS).toBe(8)
     expect(new Set(ONBOARDING_STEPS.map((step) => step.id)).size).toBe(8)
+  })
+})
+
+describe('RESULT_HREF', () => {
+  it('결과 화면은 온보딩 레이아웃 아래의 주소다', () => {
+    expect(RESULT_HREF).toBe('/onboarding/result')
   })
 })
