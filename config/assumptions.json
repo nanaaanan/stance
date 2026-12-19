@@ -1,0 +1,10 @@
+{
+  "_comment": [
+    "법이 정하지 않아 앱이 가정한 대출 조건. 화면에 가정임을 밝히고 보여 줌",
+    "termYears는 regulation.json의 loan.maxTerm.years를 넘을 수 없음",
+    "rateType이 variable이면 스트레스 금리를 전부 더함. 혼합형과 주기형은 일부만 더하므로 variable이 한도가 가장 작게 나오는 가정"
+  ],
+  "termYears": 30,
+  "repayment": "equal_payment",
+  "rateType": "variable"
+}
