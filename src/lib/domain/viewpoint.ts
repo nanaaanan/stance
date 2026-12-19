@@ -43,6 +43,11 @@ export const VIEWPOINT_OPTIONS = {
   ],
 } as const satisfies Record<string, readonly ViewpointOption[]>
 
+export const LEAN_LABELS: Record<Lean, string> = {
+  residence: '거주',
+  asset: '자산',
+}
+
 export type ViewpointQuestionId = keyof typeof VIEWPOINT_OPTIONS
 
 export function isViewpointQuestionId(id: string): id is ViewpointQuestionId {
@@ -97,4 +102,22 @@ export function diagnoseViewpoint(input: unknown): ViewpointDiagnosis | null {
   }).length
 
   return { direction, opposingCount, needsManualChoice: opposingCount >= 2 }
+}
+
+// 화면이 쓸 관점
+//   - 사용자가 직접 고른 것이 진단보다 먼저
+//   - 직접 골라야 하는데 아직 고르지 않았으면 null
+//   - null을 한쪽 관점으로 채우지 말 것
+//   - 관점을 사용자에게 되돌려주는 갈래
+export function resolveDirection(
+  diagnosis: ViewpointDiagnosis,
+  chosen: Lean | null,
+): Lean | null {
+  if (chosen !== null) {
+    return chosen
+  }
+  if (diagnosis.needsManualChoice || diagnosis.direction === 'undecided') {
+    return null
+  }
+  return diagnosis.direction
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  LEAN_LABELS,
   VIEWPOINT_OPTIONS,
   diagnoseViewpoint,
+  resolveDirection,
   isViewpointQuestionId,
   viewpointAnswersSchema,
   type ViewpointAnswers,
@@ -123,5 +125,70 @@ describe('VIEWPOINT_OPTIONS', () => {
     expect(isViewpointQuestionId('q4')).toBe(true)
     expect(isViewpointQuestionId('q5')).toBe(false)
     expect(isViewpointQuestionId('toString')).toBe(false)
+  })
+})
+
+describe('resolveDirection', () => {
+  const clear = { direction: 'residence', opposingCount: 1 } as const
+  it.each([
+    [
+      '진단이 뚜렷하면 진단대로',
+      { ...clear, needsManualChoice: false },
+      null,
+      'residence',
+    ],
+    [
+      '자산으로 뚜렷하면 자산',
+      { direction: 'asset', opposingCount: 0, needsManualChoice: false },
+      null,
+      'asset',
+    ],
+    [
+      '뚜렷해도 직접 고른 쪽이 먼저',
+      { ...clear, needsManualChoice: false },
+      'asset',
+      'asset',
+    ],
+    [
+      '반대 답이 많으면 고르기 전에는 없음',
+      { ...clear, opposingCount: 2, needsManualChoice: true },
+      null,
+      null,
+    ],
+    [
+      '반대 답이 많아도 고르면 그쪽',
+      { ...clear, opposingCount: 2, needsManualChoice: true },
+      'residence',
+      'residence',
+    ],
+    [
+      '정하지 못했으면 고르기 전에는 없음',
+      { direction: 'undecided', opposingCount: 0, needsManualChoice: true },
+      null,
+      null,
+    ],
+    [
+      '정하지 못했어도 고르면 그쪽',
+      { direction: 'undecided', opposingCount: 0, needsManualChoice: true },
+      'asset',
+      'asset',
+    ],
+  ] as const)('%s', (_name, diagnosis, chosen, expected) => {
+    expect(resolveDirection(diagnosis, chosen)).toBe(expected)
+  })
+
+  it('직접 고르기 표시가 빠진 미정 진단도 한쪽으로 채우지 않는다', () => {
+    expect(
+      resolveDirection(
+        { direction: 'undecided', opposingCount: 0, needsManualChoice: false },
+        null,
+      ),
+    ).toBeNull()
+  })
+})
+
+describe('LEAN_LABELS', () => {
+  it('화면에 쓰는 관점 이름은 거주와 자산', () => {
+    expect(LEAN_LABELS).toEqual({ residence: '거주', asset: '자산' })
   })
 })

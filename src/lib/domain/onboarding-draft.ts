@@ -4,14 +4,14 @@ import { TOTAL_STEPS } from './onboarding'
 import { viewpointAnswersSchema } from './viewpoint'
 
 // 브라우저에 보존하는 온보딩 답
-//   - 관점 답 4개와 마지막으로 본 단계 번호만 담음
+//   - 관점 답 4개, 직접 고른 관점, 마지막으로 본 단계 번호만 담음
 //   - 금액과 생애 첫 주택 여부는 넣지 않음
 //   - 소득과 대출 상환액은 어디에도 저장하지 않는 값
 export const DRAFT_STORAGE_KEY = 'stance.onboarding.draft'
 
 // 저장 형식을 바꾸면 이 수를 올릴 것
 //   - 옛 형식으로 남은 값은 parseDraft가 버림
-const DRAFT_VERSION = 1
+const DRAFT_VERSION = 2
 
 const shape = viewpointAnswersSchema.shape
 
@@ -24,6 +24,7 @@ const draftSchema = z.strictObject({
     q3: shape.q3.nullable(),
     q4: shape.q4.nullable(),
   }),
+  chosenDirection: z.enum(['residence', 'asset']).nullable(),
 })
 
 export type OnboardingDraft = Omit<z.infer<typeof draftSchema>, 'version'>
@@ -38,6 +39,7 @@ export function serializeDraft(draft: OnboardingDraft): string {
       q3: draft.viewpoint.q3,
       q4: draft.viewpoint.q4,
     },
+    chosenDirection: draft.chosenDirection,
   })
 }
 
@@ -59,11 +61,11 @@ export function parseDraft(raw: string | null): OnboardingDraft | null {
   if (!parsed.success) {
     return null
   }
-  const { step, viewpoint } = parsed.data
+  const { step, viewpoint, chosenDirection } = parsed.data
   if (Object.values(viewpoint).every((answer) => answer === null)) {
     return null
   }
-  return { step, viewpoint }
+  return { step, viewpoint, chosenDirection }
 }
 
 export type OnboardingProgress = {

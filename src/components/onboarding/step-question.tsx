@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -14,9 +14,15 @@ import {
   parseManwon,
   type BudgetAmountQuestionId,
 } from '@/lib/domain/budget-input'
+import {
+  budgetRequestFrom,
+  budgetResponseSchema,
+  isSameBudgetRequest,
+} from '@/lib/domain/budget-request'
 import { firstIncompleteStep } from '@/lib/domain/onboarding-draft'
 import {
   ONBOARDING_STEPS,
+  RESULT_HREF,
   TOTAL_STEPS,
   stepHref,
 } from '@/lib/domain/onboarding'
@@ -24,8 +30,10 @@ import {
   VIEWPOINT_OPTIONS,
   isViewpointQuestionId,
 } from '@/lib/domain/viewpoint'
+import { ensureAnonymousSession } from '@/lib/supabase/anonymous-session'
 import { writeDraft } from './draft-storage'
 import {
+  useBudgetOutcome,
   useOnboardingDraft,
   type OnboardingFormValues,
 } from './onboarding-form-provider'
@@ -48,9 +56,9 @@ export function StepQuestion({ step }: { step: number }) {
   const router = useRouter()
   const { state } = useOnboardingDraft()
   const { control } = useFormContext<OnboardingFormValues>()
-  const [viewpoint, budget] = useWatch({
+  const [viewpoint, budget, chosenDirection] = useWatch({
     control,
-    name: ['viewpoint', 'budget'],
+    name: ['viewpoint', 'budget', 'chosenDirection'],
   })
   const headingRef = useRef<HTMLHeadingElement>(null)
   // 지금 보이는 화면. 묻는 화면이거나 n단계 질문
@@ -70,14 +78,14 @@ export function StepQuestion({ step }: { step: number }) {
     }
   }, [blocked, nextStep, router])
 
-  // 관점 답과 지금 단계만 보존
+  // 관점 답, 고른 관점, 지금 단계만 보존
   //   - ready 전에 쓰면 보존해 둔 답을 빈 값으로 덮어씀
   const { q1, q2, q3, q4 } = viewpoint
   useEffect(() => {
     if (ready && !blocked && (q1 || q2 || q3 || q4)) {
-      writeDraft({ step, viewpoint: { q1, q2, q3, q4 } })
+      writeDraft({ step, viewpoint: { q1, q2, q3, q4 }, chosenDirection })
     }
-  }, [ready, blocked, step, q1, q2, q3, q4])
+  }, [ready, blocked, step, q1, q2, q3, q4, chosenDirection])
 
   // 화면이 바뀌면 질문으로 초점 이동
   //   - Next.js는 화면을 바꿔도 초점을 누른 버튼에 그대로 둠
@@ -195,13 +203,109 @@ function StepInput({ step, questionId }: { step: number; questionId: string }) {
   if (isBudgetAmountQuestionId(questionId)) {
     return <AmountStep step={step} questionId={questionId} />
   }
+  return <FirstHomeStep step={step} questionId={questionId} />
+}
+
+type SubmitStatus = 'idle' | 'pending' | 'no_session' | 'failed'
+
+const SUBMIT_ERROR_MESSAGES = {
+  no_session:
+    '계산 결과를 저장할 준비가 되지 않았습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.',
+  failed: '예산을 계산하지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
+} as const
+
+// 마지막 단계
+//   - 답을 고르고 결과 보기를 누르면 서버가 예산을 계산하고 저장
+//   - 계산을 결과 화면이 열릴 때가 아닌 버튼을 누를 때 요청
+//   - 화면이 열릴 때 요청하면 새로고침과 뒤로 가기마다 저장이 다시 일어남
+function FirstHomeStep({
+  step,
+  questionId,
+}: {
+  step: number
+  questionId: string
+}) {
+  const router = useRouter()
+  const { getValues } = useFormContext<OnboardingFormValues>()
+  const { setOutcome } = useBudgetOutcome()
+  const [status, setStatus] = useState<SubmitStatus>('idle')
+  // 응답을 기다리는 동안 이전 단계로 가면 이 컴포넌트는 화면에서 내려감
+  //   - 늦게 온 응답이 사용자를 결과 화면으로 끌고 가면 안 됨
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  async function submit() {
+    const values = getValues()
+    const request = budgetRequestFrom(values.budget)
+    if (request === null) {
+      router.replace(stepHref(firstIncompleteStep(values)))
+      return
+    }
+    setStatus('pending')
+    try {
+      // 화면 로드 때의 세션 발급이 실패했을 수 있어 여기서 다시 확인
+      const hasSession = await ensureAnonymousSession()
+      if (!mounted.current) {
+        return
+      }
+      if (!hasSession) {
+        setStatus('no_session')
+        return
+      }
+      const response = await fetch('/api/budget', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+      })
+      const body: unknown = response.ok ? await response.json() : null
+      if (!mounted.current) {
+        return
+      }
+      if (!response.ok) {
+        setStatus(response.status === 401 ? 'no_session' : 'failed')
+        return
+      }
+      const result = budgetResponseSchema.safeParse(body)
+      if (!result.success) {
+        setStatus('failed')
+        return
+      }
+      // 기다리는 동안 답을 바꿨으면 바꾸기 전의 결과로 넘어가지 않음
+      const current = budgetRequestFrom(getValues().budget)
+      if (current === null || !isSameBudgetRequest(current, request)) {
+        setStatus('idle')
+        return
+      }
+      setOutcome({ request, result: result.data })
+      router.push(RESULT_HREF)
+    } catch {
+      if (mounted.current) {
+        setStatus('failed')
+      }
+    }
+  }
+
   return (
-    <ChoiceStep
-      step={step}
-      questionId={questionId}
-      name="budget.firstHome"
-      options={FIRST_HOME_OPTIONS}
-    />
+    <>
+      <ChoiceStep
+        step={step}
+        questionId={questionId}
+        name="budget.firstHome"
+        options={FIRST_HOME_OPTIONS}
+        onFinish={submit}
+        finishing={status === 'pending'}
+      />
+      {status === 'no_session' || status === 'failed' ? (
+        <p role="alert" className="text-sm text-destructive">
+          {SUBMIT_ERROR_MESSAGES[status]}
+        </p>
+      ) : null}
+    </>
   )
 }
 
@@ -213,11 +317,16 @@ function ChoiceStep({
   questionId,
   name,
   options,
+  onFinish,
+  finishing = false,
 }: {
   step: number
   questionId: string
   name: ChoiceFieldName
   options: readonly { id: string; label: string }[]
+  // 마지막 단계에서 다음 대신 하는 일
+  onFinish?: () => void
+  finishing?: boolean
 }) {
   const router = useRouter()
   const { register, control } = useFormContext<OnboardingFormValues>()
@@ -255,13 +364,16 @@ function ChoiceStep({
         <p id={HINT_ID} className="text-sm text-muted-foreground">
           {step < TOTAL_STEPS
             ? '하나를 고르면 다음으로 갈 수 있습니다.'
-            : '하나를 골라 주세요.'}
+            : '하나를 고르면 결과를 볼 수 있습니다.'}
         </p>
       )}
       <StepNav
         step={step}
-        canGoNext={Boolean(answer)}
-        onNext={() => router.push(stepHref(step + 1))}
+        canGoNext={Boolean(answer) && !finishing}
+        onNext={onFinish ?? (() => router.push(stepHref(step + 1)))}
+        nextLabel={
+          onFinish ? (finishing ? '계산하는 중' : '결과 보기') : undefined
+        }
       />
     </>
   )
@@ -344,10 +456,12 @@ function StepNav({
   step,
   canGoNext,
   onNext,
+  nextLabel = '다음',
 }: {
   step: number
   canGoNext: boolean
   onNext?: () => void
+  nextLabel?: string
 }) {
   return (
     <nav aria-label="단계 이동" className="flex items-center justify-between">
@@ -361,16 +475,14 @@ function StepNav({
       ) : (
         <span />
       )}
-      {step < TOTAL_STEPS ? (
-        <Button
-          type={onNext ? 'button' : 'submit'}
-          size="lg"
-          disabled={!canGoNext}
-          onClick={onNext}
-        >
-          다음
-        </Button>
-      ) : null}
+      <Button
+        type={onNext ? 'button' : 'submit'}
+        size="lg"
+        disabled={!canGoNext}
+        onClick={onNext}
+      >
+        {nextLabel}
+      </Button>
     </nav>
   )
 }
