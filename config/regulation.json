@@ -1,0 +1,96 @@
+{
+  "_comment": [
+    "서울 아파트를 무주택 개인이 은행 주택구입 목적 주택담보대출로 살 때 적용되는 값",
+    "금액은 만원, 비율은 퍼센트 숫자 (40은 40%)",
+    "loan의 값 대부분은 금융위원회 행정지도로 시행 중. 은행업감독규정 별표 6 조문에는 규제지역 LTV 50%, 생애최초 80%로 남아 있어 조문만 보고 고치면 틀림",
+    "stressRate는 6개월마다 다시 정해짐. periodEnd가 지나면 금융위원회 발표로 갱신",
+    "DSR은 총대출액 1억원 초과 차주에게만 적용되지만 그 기준은 넣지 않음. 기존 대출 잔액을 묻지 않아 가릴 수 없으므로 항상 적용",
+    "서민, 실수요자 LTV 60%는 넣지 않음. 부부합산 소득과 세대주 여부를 묻지 않아 대상인지 가릴 수 없음",
+    "cost는 1주택 취득 기준. 다주택 세율과 생애최초 취득세 감면은 넣지 않음",
+    "값을 고칠 때는 금융위원회 보도자료 첨부와 법령 본문과 대조. 2차 출처 사용 금지",
+    "effectiveDate는 그 값이 시행된 날. 법령 조문은 대조한 판의 시행일. null은 대조 기록에 시행일이 없는 값"
+  ],
+  "loan": {
+    "zone": {
+      "name": "서울 25개 자치구",
+      "kind": "투기과열지구 및 조정대상지역",
+      "basis": "국토교통부 주택시장 안정화 대책 (2025-10-15), 수도권 내 규제지역 유지 (2026-12-18)",
+      "effectiveDate": "2025-10-16"
+    },
+    "ltv": {
+      "generalPercent": 40,
+      "generalBasis": "금융위원회 주택시장 안정화 대책 관련 긴급 가계부채 점검회의 (2025-10-15)",
+      "generalEffectiveDate": "2025-10-16",
+      "firstHomePercent": 70,
+      "firstHomeBasis": "금융위원회 수도권 중심의 가계부채 관리 강화 방안 (2025-06-27)",
+      "firstHomeEffectiveDate": "2025-06-28"
+    },
+    "amountCap": {
+      "tiers": [
+        { "priceUpToManwon": 150000, "capManwon": 60000 },
+        { "priceUpToManwon": 250000, "capManwon": 40000 },
+        { "priceUpToManwon": null, "capManwon": 20000 }
+      ],
+      "basis": "금융위원회 주택시장 안정화 대책 관련 긴급 가계부채 점검회의 (2025-10-15)",
+      "effectiveDate": "2025-10-16"
+    },
+    "dsr": {
+      "limitPercent": 40,
+      "basis": "은행업감독규정 별표 6 제4호 가목",
+      "effectiveDate": "2026-12-16"
+    },
+    "stressRate": {
+      "percent": 3.0,
+      "periodStart": "2026-07-01",
+      "periodEnd": "2026-12-31",
+      "basis": "금융위원회 2026년 11월 가계대출 동향 및 가계부채 점검회의 (2026-12-10)",
+      "effectiveDate": "2025-10-16"
+    },
+    "maxTerm": {
+      "years": 30,
+      "basis": "금융위원회 수도권 중심의 가계부채 관리 강화 방안 (2025-06-27)",
+      "effectiveDate": "2025-06-28"
+    }
+  },
+  "cost": {
+    "acquisitionTax": {
+      "lowRatePercent": 1,
+      "lowUpToManwon": 60000,
+      "midFormula": {
+        "priceMultiplier": 2,
+        "priceDivisorManwon": 30000,
+        "minus": 3,
+        "roundDecimals": 4
+      },
+      "midUpToManwon": 90000,
+      "highRatePercent": 3,
+      "basis": "지방세법 제11조제1항제8호",
+      "effectiveDate": null
+    },
+    "localEducationTax": {
+      "acquisitionRateSharePercent": 50,
+      "ratePercent": 20,
+      "basis": "지방세법 제151조제1항제1호",
+      "effectiveDate": "2026-07-01"
+    },
+    "ruralSpecialTax": {
+      "ratePercent": 0.2,
+      "appliesAboveExclusiveAreaM2": 85,
+      "basis": null,
+      "effectiveDate": null
+    },
+    "brokerageCap": {
+      "tiers": [
+        { "priceUnderManwon": 5000, "ratePercent": 0.6, "capManwon": 25 },
+        { "priceUnderManwon": 20000, "ratePercent": 0.5, "capManwon": 80 },
+        { "priceUnderManwon": 60000, "ratePercent": 0.4, "capManwon": null },
+        { "priceUnderManwon": 90000, "ratePercent": 0.4, "capManwon": null },
+        { "priceUnderManwon": 120000, "ratePercent": 0.5, "capManwon": null },
+        { "priceUnderManwon": 150000, "ratePercent": 0.6, "capManwon": null },
+        { "priceUnderManwon": null, "ratePercent": 0.7, "capManwon": null }
+      ],
+      "basis": "서울특별시 주택 중개보수 등에 관한 조례 별표 1 (매매, 교환)",
+      "effectiveDate": "2022-12-30"
+    }
+  }
+}
