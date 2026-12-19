@@ -630,6 +630,33 @@ export type Database = {
           },
         ]
       }
+      user_budget: {
+        Row: {
+          as_of: string
+          binding_constraint: string
+          cash_manwon: number
+          loan_manwon: number
+          max_price_manwon: number
+          user_id: string
+        }
+        Insert: {
+          as_of: string
+          binding_constraint: string
+          cash_manwon: number
+          loan_manwon: number
+          max_price_manwon: number
+          user_id?: string
+        }
+        Update: {
+          as_of?: string
+          binding_constraint?: string
+          cash_manwon?: number
+          loan_manwon?: number
+          max_price_manwon?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       collect_count_history: {
