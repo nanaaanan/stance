@@ -45,6 +45,22 @@ describe('잘못 적힌 값', () => {
     ).toThrow('loan.ltv.firstHomePercent')
   })
 
+  it('LTV에 소수점', () => {
+    expect(
+      load((raw) => {
+        raw.regulation.loan.ltv.generalPercent = 40.5
+      }),
+    ).toThrow('loan.ltv.generalPercent')
+  })
+
+  it('생애최초 LTV가 일반 LTV보다 작음', () => {
+    expect(
+      load((raw) => {
+        raw.regulation.loan.ltv.firstHomePercent = 30
+      }),
+    ).toThrow('우대')
+  })
+
   it('음수 비율', () => {
     expect(
       load((raw) => {

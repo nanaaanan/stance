@@ -11,8 +11,10 @@ const comment = z.array(z.string())
 const percent = z.number().min(0).max(100)
 // LTV와 DSR 상한 전용
 //   - 40을 0.4로 적는 실수를 걸러냄
+//   - 정수만 받음
+//   - 한도 계산이 정수 나눗셈으로 1만원까지 정확해야 함
 //   - 0.2% 같은 세율에는 쓰지 않음
-const wholePercent = z.number().min(1).max(100)
+const wholePercent = z.int().min(1).max(100)
 const manwon = z.int().positive()
 const date = z.iso.date()
 
@@ -71,14 +73,19 @@ const regulationSchema = z.strictObject({
       basis: z.string().min(1),
       effectiveDate: date,
     }),
-    ltv: z.strictObject({
-      generalPercent: wholePercent,
-      generalBasis: z.string().min(1),
-      generalEffectiveDate: date,
-      firstHomePercent: wholePercent,
-      firstHomeBasis: z.string().min(1),
-      firstHomeEffectiveDate: date,
-    }),
+    ltv: z
+      .strictObject({
+        generalPercent: wholePercent,
+        generalBasis: z.string().min(1),
+        generalEffectiveDate: date,
+        firstHomePercent: wholePercent,
+        firstHomeBasis: z.string().min(1),
+        firstHomeEffectiveDate: date,
+      })
+      .refine((ltv) => ltv.firstHomePercent >= ltv.generalPercent, {
+        path: ['firstHomePercent'],
+        message: '생애최초 LTV는 우대이므로 일반 LTV보다 작을 수 없음',
+      }),
     amountCap: z.strictObject({
       tiers: z
         .array(amountCapTier)
