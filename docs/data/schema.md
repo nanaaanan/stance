@@ -44,7 +44,7 @@
 
 <br/>
 
-## 테이블 12개와 관계
+## 테이블 13개와 관계
 
 ```
                   수집 배치 (Python)
@@ -552,6 +552,35 @@ concurrency:
 
 <br/>
 
+### user_budget
+
+사용자마다 한 행인 예산이다. 서버가 계산한 결과를 저장하고, 다시 계산하면 덮어쓴다. 이 스키마에서 사용자 데이터를 담는 표는 이것 하나다.
+
+| 컬럼                 | 비고                                                                      |
+| -------------------- | ------------------------------------------------------------------------- |
+| `user_id`            | PK. `auth.users`의 id. 계정이 지워지면 행도 지워진다                      |
+| `cash_manwon`        | 보유 현금 (만원)                                                          |
+| `max_price_manwon`   | 검토 가능한 금액. `cash_manwon + loan_manwon`과 같아야 한다 (CHECK)       |
+| `loan_manwon`        | 그 금액의 집을 살 때 빌리는 돈. 현금과 같은 범위(0 - 9999999)만 허용      |
+| `binding_constraint` | 금액을 막는 대출 규제. `ltv` / `first_home_ltv` / `dsr` / `amount_cap`    |
+| `as_of`              | 계산한 날 (KST)                                                           |
+
+**넣지 않은 컬럼**
+
+연소득, 기존 대출의 연간 원리금, 생애최초 여부는 칸이 없다. 계산하는 요청 안에서만 쓰고 버린다. 다만 저장된 값에서 일부를 짐작할 수는 있다. `first_home_ltv`는 생애최초라는 뜻이고, `dsr`에 걸린 대출 금액은 공개된 금리와 규제 값으로 상환 여력(소득의 40%에서 기존 원리금을 뺀 값)을 거꾸로 계산할 수 있다.
+
+**권한**
+
+| 역할            | 할 수 있는 것                                                      |
+| --------------- | ------------------------------------------------------------------ |
+| `authenticated` | 자기 행의 읽기, 쓰기, 고치기, 지우기 (`auth.uid() = user_id`)      |
+| `anon`          | 없음                                                               |
+| `service_role`  | 없음. 수집 배치가 쓰는 역할이라 사용자 데이터에 닿지 않게 한다     |
+
+익명 로그인 사용자의 역할은 `anon`이 아닌 `authenticated`다. 쓰기는 `POST /api/budget`이 사용자의 세션으로 하므로 RLS가 그대로 적용된다. 사용자가 API로 자기 행을 직접 고칠 수는 있지만 CHECK 제약 안에서만 가능하고 다른 사용자에게는 영향이 없다. 그래서 이 표의 값은 서버 계산을 거쳤다는 증명이 아닌, 사용자가 정한 자기 예산으로 읽는다. 요청이 겹치면 늦게 쓴 쪽이 남는다.
+
+---
+
 ## API 필드 매핑
 
 ### 수집 건수 (매매 / 전월세 공통)
@@ -816,7 +845,7 @@ commit;
 
 네 함수는 PUBLIC, anon, authenticated의 실행 권한을 회수한 뒤 service_role에만 실행 권한을 준다. 갱신 함수는 소유자 권한(`security definer`)으로 실행하며 `search_path = ''`로 고정하고 본문의 테이블과 함수에 `public.`을, PostGIS의 함수와 연산자에 `extensions.`을 붙인다.
 
-- RLS는 12개 테이블 모두 켠다. `trade`/`rent`/`complex`/`complex_area`/`reb_complex`/`trade_group_stats`/`trade_complex_stats`/`rent_group_stats`/`place`/`complex_nearest`에 전체 읽기 정책을 둔다
+- RLS는 13개 테이블 모두 켠다. `user_budget`에는 자기 행만 허용하는 정책을 두고, `trade`/`rent`/`complex`/`complex_area`/`reb_complex`/`trade_group_stats`/`trade_complex_stats`/`rent_group_stats`/`place`/`complex_nearest`에 전체 읽기 정책을 둔다
 - `anon` 을 넣는 이유: 익명 세션 발급이 끝나기 전에 데이터를 요청하는 구간이 있고, 그때 역할은 `authenticated` 가 아니라 `anon` 이다
 - 수집 스크립트에 **DELETE 를 주지 않는다.** 이 설계는 upsert 와 표시만 쓰므로 지울 일이 없다. 권한이 없으면 실수도 없다
 - Supabase 는 새 테이블에 권한을 자동으로 주므로 `revoke` 를 먼저 하고 `grant` 한다. `grant` 는 더하기만 하기 때문이다
