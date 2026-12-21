@@ -90,7 +90,7 @@
       "deadlineDays": 60,
       "deadlineFrom": "취득한 날",
       "legalBasis": "지방세법 제20조제1항",
-      "effectiveDate": "2026-01-01",
+      "effectiveDate": "2026-07-01",
       "officialUrl": "https://www.law.go.kr/법령/지방세법/제20조",
       "profession": "세무사"
     },
@@ -125,7 +125,7 @@
       "then": "registration",
       "until": "등기신청서를 접수하는 날까지",
       "legalBasis": "지방세법 제20조제4항",
-      "effectiveDate": "2026-01-01",
+      "effectiveDate": "2026-07-01",
       "officialUrl": "https://www.law.go.kr/법령/지방세법/제20조"
     }
   ]

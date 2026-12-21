@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import assumptionsJson from '../../config/assumptions.json'
 import marketJson from '../../config/market.json'
 import regulationJson from '../../config/regulation.json'
-import { config, loadConfig } from './config'
+import journeyJson from '../../config/journey.json'
+import { config, journey, loadConfig, loadJourney } from './config'
 
 // 실제 파일을 복사해 한 곳만 바꾼 뒤 읽어 봄
 function load(
@@ -213,5 +214,124 @@ describe('파일 사이의 규칙', () => {
         raw.assumptions.termYears = raw.regulation.loan.maxTerm.years
       }),
     ).not.toThrow()
+  })
+})
+
+describe('여정 설정 파일', () => {
+  function loadWith(change: (raw: typeof journeyJson) => void) {
+    const raw = structuredClone(journeyJson)
+    change(raw)
+    return () => loadJourney(raw)
+  }
+  const contract = (raw: typeof journeyJson) =>
+    raw.steps.find((step) => step.key === 'contract')!
+
+  it('커밋된 파일은 검증을 통과함', () => {
+    expect(journey.steps).toHaveLength(9)
+    expect(loadWith(() => {})).not.toThrow()
+  })
+
+  it('key가 겹침', () => {
+    expect(
+      loadWith((raw) => {
+        raw.steps[1].key = raw.steps[0].key
+      }),
+    ).toThrow('단계의 key가 겹침')
+  })
+
+  it('앱이 맡는 단계가 법정 단계 뒤에 끼어 있음', () => {
+    expect(
+      loadWith((raw) => {
+        raw.steps.push({ ...raw.steps[0], key: 'review' })
+      }),
+    ).toThrow('앱이 맡는 단계는 앞쪽에 이어져 있어야 함')
+  })
+
+  it.each([
+    [
+      '앱이 맡는 단계의 key를 바꿈',
+      (raw: typeof journeyJson) => {
+        raw.steps[2].key = 'browse'
+      },
+    ],
+    [
+      '앱이 맡는 단계를 하나 지움',
+      (raw: typeof journeyJson) => {
+        raw.steps.shift()
+      },
+    ],
+    [
+      '앱이 맡는 단계의 순서를 바꿈',
+      (raw: typeof journeyJson) => {
+        ;[raw.steps[0], raw.steps[1]] = [raw.steps[1], raw.steps[0]]
+      },
+    ],
+    [
+      '앱이 맡는 단계를 하나 더함',
+      (raw: typeof journeyJson) => {
+        raw.steps.splice(4, 0, { ...raw.steps[0], key: 'review' })
+      },
+    ],
+  ])('%s', (_name, change) => {
+    expect(loadWith(change)).toThrow(
+      '앱이 맡는 단계는 viewpoint, budget, search, visit 순서여야 함',
+    )
+  })
+
+  it('기한만 있고 조문이 없음', () => {
+    expect(
+      loadWith((raw) => {
+        contract(raw).legalBasis = null
+      }),
+    ).toThrow('모두 있거나 모두 없어야 함')
+  })
+
+  it('앱이 맡는 단계에 담당 직역을 적음', () => {
+    expect(
+      loadWith((raw) => {
+        raw.steps[0].profession = '공인중개사'
+      }),
+    ).toThrow('의무와 담당 직역을 적을 수 없음')
+  })
+
+  it('기한이 0일', () => {
+    expect(
+      loadWith((raw) => {
+        contract(raw).deadlineDays = 0
+      }),
+    ).toThrow('deadlineDays')
+  })
+
+  it('확인처가 법령정보센터가 아님', () => {
+    expect(
+      loadWith((raw) => {
+        contract(raw).officialUrl = 'https://example.com/law'
+      }),
+    ).toThrow('officialUrl')
+  })
+
+  it('순서 규칙이 없는 단계를 가리킴', () => {
+    expect(
+      loadWith((raw) => {
+        raw.orderRules[0].then = 'handover'
+      }),
+    ).toThrow('first가 앞이어야 함')
+  })
+
+  it('순서 규칙이 배열 순서와 반대', () => {
+    expect(
+      loadWith((raw) => {
+        const rule = raw.orderRules[0]
+        ;[rule.first, rule.then] = [rule.then, rule.first]
+      }),
+    ).toThrow('first가 앞이어야 함')
+  })
+
+  it('모르는 칸', () => {
+    expect(
+      loadWith((raw) => {
+        Object.assign(raw.steps[0], { penalty: 500 })
+      }),
+    ).toThrow('journey.json')
   })
 })

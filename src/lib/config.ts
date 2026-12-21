@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import assumptionsJson from '../../config/assumptions.json'
+import journeyJson from '../../config/journey.json'
 import marketJson from '../../config/market.json'
 import regulationJson from '../../config/regulation.json'
+import { STANCE_STEP_KEYS } from './domain/journey'
 
 // 정책 설정 파일을 읽는 유일한 통로
 //   - JSON을 직접 import하면 검증을 건너뜀
@@ -267,3 +269,115 @@ export const config = loadConfig({
   market: marketJson,
   assumptions: assumptionsJson,
 })
+
+const lawUrl = z.url().startsWith('https://www.law.go.kr/')
+
+const journeyStep = z
+  .strictObject({
+    key: z.string().min(1),
+    name: z.string().min(1),
+    byStance: z.boolean(),
+    duty: z.string().min(1).nullable(),
+    deadlineDays: z.int().positive().nullable(),
+    deadlineFrom: z.string().min(1).nullable(),
+    legalBasis: z.string().min(1).nullable(),
+    effectiveDate: date.nullable(),
+    officialUrl: lawUrl.nullable(),
+    profession: z.string().min(1).nullable(),
+  })
+  // 의무, 기한, 기산점, 조문, 확인처는 한 묶음
+  //   - 기한만 있고 조문이 없는 단계는 근거 없는 숫자가 화면에 나감
+  .refine(
+    (step) =>
+      new Set(
+        [
+          step.duty,
+          step.deadlineDays,
+          step.deadlineFrom,
+          step.legalBasis,
+          step.officialUrl,
+        ].map((value) => value === null),
+      ).size === 1,
+    '의무, 기한, 기산점, 조문, 확인처는 모두 있거나 모두 없어야 함',
+  )
+  // 앱이 맡는 단계에는 법정 의무를 적지 않음
+  .refine(
+    (step) =>
+      !step.byStance || (step.duty === null && step.profession === null),
+    '앱이 맡는 단계에는 의무와 담당 직역을 적을 수 없음',
+  )
+
+const journeySchema = z
+  .strictObject({
+    _comment: comment,
+    _source: z.string().min(1),
+    steps: z.array(journeyStep).min(1),
+    orderRules: z.array(
+      z.strictObject({
+        first: z.string().min(1),
+        then: z.string().min(1),
+        until: z.string().min(1),
+        legalBasis: z.string().min(1),
+        effectiveDate: date.nullable(),
+        officialUrl: lawUrl,
+      }),
+    ),
+  })
+  .refine(
+    (journey) =>
+      new Set(journey.steps.map((step) => step.key)).size ===
+      journey.steps.length,
+    { path: ['steps'], message: '단계의 key가 겹침' },
+  )
+  // 앱이 맡는 단계가 앞에 이어져 있어야 함
+  //   - 화면이 두 구간을 따로 그리면서 번호는 배열 위치에서 계산
+  .refine(
+    (journey) => {
+      const firstOutside = journey.steps.findIndex((step) => !step.byStance)
+      return (
+        firstOutside === -1 ||
+        journey.steps.slice(firstOutside).every((step) => !step.byStance)
+      )
+    },
+    { path: ['steps'], message: '앱이 맡는 단계는 앞쪽에 이어져 있어야 함' },
+  )
+  // 앱이 맡는 단계의 key와 순서는 위치 계산 코드와 같아야 함
+  //   - 어긋나면 화면의 단계 이름이 비거나 지도와 위치 표시의 순서가 달라짐
+  .refine(
+    (journey) => {
+      const keys = journey.steps
+        .filter((step) => step.byStance)
+        .map((step) => step.key)
+      return (
+        keys.length === STANCE_STEP_KEYS.length &&
+        keys.every((key, index) => key === STANCE_STEP_KEYS[index])
+      )
+    },
+    {
+      path: ['steps'],
+      message: `앱이 맡는 단계는 ${STANCE_STEP_KEYS.join(', ')} 순서여야 함`,
+    },
+  )
+  // 순서 규칙은 배열의 순서와 같은 방향이어야 함
+  .refine(
+    (journey) => {
+      const keys = journey.steps.map((step) => step.key)
+      return journey.orderRules.every((rule) => {
+        const first = keys.indexOf(rule.first)
+        const then = keys.indexOf(rule.then)
+        return first !== -1 && then !== -1 && first < then
+      })
+    },
+    {
+      path: ['orderRules'],
+      message: '순서 규칙의 두 단계가 steps에 있고 first가 앞이어야 함',
+    },
+  )
+
+export type Journey = z.infer<typeof journeySchema>
+
+export function loadJourney(raw: unknown): Journey {
+  return parseFile('journey.json', journeySchema, raw)
+}
+
+export const journey = loadJourney(journeyJson)
