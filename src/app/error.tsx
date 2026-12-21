@@ -1,5 +1,6 @@
 'use client'
 
+import * as Sentry from '@sentry/nextjs'
 import { useEffect } from 'react'
 import { StateMessage } from '@/components/state-message'
 import { Button } from '@/components/ui/button'
@@ -15,6 +16,9 @@ type ErrorScreenProps = {
 export default function ErrorScreen({ error, retry }: ErrorScreenProps) {
   useEffect(() => {
     console.error(error)
+    // digest가 있으면 서버에서 난 오류
+    //   - 서버가 이미 보고했으므로 다시 보내지 않음
+    if (!error.digest) Sentry.captureException(error)
   }, [error])
 
   return (
