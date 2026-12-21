@@ -1,5 +1,5 @@
 import { ArrowUp, ChevronRight } from 'lucide-react'
-import journey from '../../config/journey.json'
+import { journey } from '@/lib/config'
 
 // 단계 이름과 순서를 이 파일에 적지 말 것
 //   - 출처는 config/journey.json 하나

@@ -1,11 +1,12 @@
 'use client'
 
+import { Check } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, type RefObject } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { config } from '@/lib/config'
+import { config, journey } from '@/lib/config'
 import type { BindingConstraint } from '@/lib/domain/budget'
 import { formatManwon } from '@/lib/domain/budget-input'
 import {
@@ -16,6 +17,11 @@ import {
   type BudgetResponse,
 } from '@/lib/domain/budget-request'
 import { calculateAcquisitionCost } from '@/lib/domain/cost'
+import {
+  STANCE_STEP_KEYS,
+  locateJourney,
+  type StanceStepKey,
+} from '@/lib/domain/journey'
 import { TOTAL_STEPS, stepHref } from '@/lib/domain/onboarding'
 import { firstIncompleteStep } from '@/lib/domain/onboarding-draft'
 import {
@@ -120,6 +126,10 @@ export function ResultView() {
       ) : (
         <NoLoanSection request={request} result={result} />
       )}
+      <JourneySection
+        direction={direction}
+        bindingConstraint={result.bindingConstraint}
+      />
       {result.maxPriceManwon > 0 ? (
         <CostSection priceManwon={result.maxPriceManwon} />
       ) : null}
@@ -334,6 +344,93 @@ function NoLoanSection({
           rows={[['보유 현금으로 검토 가능한 금액', result.maxPriceManwon]]}
         />
       ) : null}
+    </section>
+  )
+}
+
+const STEP_NAMES = Object.fromEntries(
+  journey.steps.map((step) => [step.key, step.name]),
+)
+
+const CONSTRAINT_LABELS: Record<BindingConstraint, string> = {
+  ltv: 'LTV 제약',
+  first_home_ltv: '생애최초 LTV 제약',
+  dsr: 'DSR 제약',
+  amount_cap: '대출 금액 상한',
+}
+
+const NEXT_ACTIONS: Record<StanceStepKey, string> = {
+  viewpoint: '어느 관점으로 볼지 고릅니다',
+  budget: '예산을 계산합니다',
+  search: '이 예산으로 검토 가능한 단지를 봅니다',
+  visit: '저장한 단지를 직접 가서 봅니다',
+}
+
+// 여정에서 지금 어디인지
+//   - 사용자가 체크한 값이 아닌 관점과 예산의 상태에서 계산
+//   - 이 화면에서는 저장한 단지와 임장 기록을 세지 않음
+function JourneySection({
+  direction,
+  bindingConstraint,
+}: {
+  direction: Lean | null
+  bindingConstraint: BindingConstraint
+}) {
+  const position = locateJourney({
+    viewpointDecided: direction !== null,
+    budgetSaved: true,
+    savedComplexCount: 0,
+    visitCount: 0,
+  })
+  const details: Partial<Record<StanceStepKey, string>> = {
+    viewpoint: direction === null ? undefined : LEAN_LABELS[direction],
+    budget: CONSTRAINT_LABELS[bindingConstraint],
+  }
+
+  return (
+    <section
+      aria-labelledby="result-journey"
+      className="flex flex-col gap-4 border-y py-5"
+    >
+      <h2 id="result-journey" className="sr-only">
+        지금 위치
+      </h2>
+      {/* role="list"를 지우지 말 것
+          - Tailwind 기본 스타일이 list-style을 없앰
+          - Safari의 VoiceOver는 list-style이 없는 목록을 목록으로 읽지 않음 */}
+      <ol role="list" className="grid grid-cols-4 gap-2 text-center text-sm">
+        {STANCE_STEP_KEYS.map((key, index) => {
+          const isCurrent = position.current === key
+          const isDone = position.done[key]
+          return (
+            <li
+              key={key}
+              aria-current={isCurrent ? 'step' : undefined}
+              className="flex flex-col items-center gap-1"
+            >
+              <span
+                className={
+                  isCurrent
+                    ? 'flex size-7 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground'
+                    : 'flex size-7 items-center justify-center rounded-full border text-muted-foreground'
+                }
+              >
+                {isDone ? <Check aria-hidden className="size-4" /> : index + 1}
+              </span>
+              <span className={isCurrent ? 'font-semibold' : undefined}>
+                {STEP_NAMES[key]}
+                {isDone ? <span className="sr-only"> 완료</span> : null}
+              </span>
+              <span className="min-h-5 text-xs text-muted-foreground">
+                {isCurrent ? '지금 여기' : (details[key] ?? '')}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+      {position.current === null ? null : (
+        <p className="text-sm">다음: {NEXT_ACTIONS[position.current]}</p>
+      )}
     </section>
   )
 }
