@@ -1,8 +1,8 @@
 import Link from 'next/link'
 
 const NAV_ITEMS = [
-  { href: '/search', label: '검색' },
-  { href: '/my', label: '저장한 단지' },
+  { href: '/search', label: '검색', ready: true },
+  { href: '/my', label: '저장한 단지', ready: false },
 ] as const
 
 export function SiteHeader() {
@@ -16,12 +16,12 @@ export function SiteHeader() {
           <ul className="flex items-center gap-4 text-sm">
             {NAV_ITEMS.map((item) => (
               <li key={item.href}>
-                {/* prefetch 끔
-                    - 화면이 아직 없는 주소. 켜 두면 운영 환경에서 미리 불러오기 요청이 404
-                    - 해당 화면을 추가하는 작업에서 이 속성 제거 */}
+                {/* 화면이 아직 없는 주소는 prefetch 끔
+                    - 켜 두면 운영 환경에서 404가 되는 미리 불러오기 요청 발생
+                    - 화면을 추가하는 작업에서 ready를 true로 바꿀 것 */}
                 <Link
                   href={item.href}
-                  prefetch={false}
+                  prefetch={item.ready ? undefined : false}
                   className="text-muted-foreground hover:text-foreground"
                 >
                   {item.label}

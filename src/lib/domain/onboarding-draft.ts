@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { parseManwon } from './budget-input'
 import { TOTAL_STEPS } from './onboarding'
-import { viewpointAnswersSchema } from './viewpoint'
+import {
+  diagnoseViewpoint,
+  resolveDirection,
+  viewpointAnswersSchema,
+  type Lean,
+} from './viewpoint'
 
 // 브라우저에 보존하는 온보딩 답
 //   - 관점 답 4개, 직접 고른 관점, 마지막으로 본 단계 번호만 담음
@@ -66,6 +71,30 @@ export function parseDraft(raw: string | null): OnboardingDraft | null {
     return null
   }
   return { step, viewpoint, chosenDirection }
+}
+
+// 보존한 답으로 지금 쓸 관점을 정함
+//   - none: 보존한 답이 없거나 네 답이 다 차지 않음
+//   - choose: 답은 다 있지만 사용자가 직접 골라야 하는 조합이고 아직 고르지 않음
+//   - 정해지지 않은 경우를 한쪽 관점으로 채우지 말 것
+export type SavedViewpoint =
+  { kind: 'set'; direction: Lean } | { kind: 'choose' } | { kind: 'none' }
+
+export function savedViewpoint(draft: OnboardingDraft | null): SavedViewpoint {
+  const diagnosis = draft === null ? null : diagnoseViewpoint(draft.viewpoint)
+  if (draft === null || diagnosis === null) return { kind: 'none' }
+  const direction = resolveDirection(diagnosis, draft.chosenDirection)
+  return direction === null ? { kind: 'choose' } : { kind: 'set', direction }
+}
+
+// 관점을 바꾼 초안
+//   - 답 네 개와 단계는 그대로 두고 직접 고른 관점만 바꿈
+//   - 진단 결과와 같은 쪽으로 돌아와도 고른 값으로 남김
+export function withDirection(
+  draft: OnboardingDraft,
+  direction: Lean,
+): OnboardingDraft {
+  return { ...draft, chosenDirection: direction }
 }
 
 export type OnboardingProgress = {
