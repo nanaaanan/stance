@@ -31,6 +31,7 @@ import {
   isViewpointQuestionId,
 } from '@/lib/domain/viewpoint'
 import { ensureAnonymousSession } from '@/lib/supabase/anonymous-session'
+import { AmountField } from './amount-field'
 import { writeDraft } from './draft-storage'
 import {
   useBudgetOutcome,
@@ -40,9 +41,6 @@ import {
 
 const HEADING_ID = 'onboarding-question'
 const HINT_ID = 'onboarding-hint'
-const ERROR_ID = 'onboarding-error'
-const READBACK_ID = 'onboarding-readback'
-const UNIT_ID = 'onboarding-unit'
 
 // 보존한 답 이후의 단계에 들어왔을 때만 보이는 안내
 //   - 금액은 보존하지 않아 다시 받아야 함
@@ -405,47 +403,24 @@ function AmountStep({
 
   return (
     <form noValidate onSubmit={goNext} className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            aria-labelledby={HEADING_ID}
-            // 단위도 설명에 연결
-            //   - 화면을 보지 않는 사람에게 만원 단위가 전달되는 길은 여기뿐
-            aria-describedby={`${UNIT_ID} ${HINT_ID} ${error ? ERROR_ID : READBACK_ID}`}
-            aria-invalid={Boolean(error)}
-            className="h-12 w-full rounded-lg border border-border bg-background px-4 text-right text-lg tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
-            {...register(name, {
-              validate: (value) => {
-                const result = parseManwon(value)
-                return result.ok || AMOUNT_ERROR_MESSAGES[result.reason]
-              },
-              // 오류가 보이는 동안에만 고칠 때마다 다시 검사
-              //   - 처음 입력하는 중에는 오류를 띄우지 않음
-              onChange: () => {
-                if (error) void trigger(name)
-              },
-            })}
-          />
-          <span id={UNIT_ID} className="shrink-0 text-lg">
-            만원
-          </span>
-        </div>
-        <p id={HINT_ID} className="text-sm text-muted-foreground">
-          {field.hint}
-        </p>
-        {error ? (
-          <p id={ERROR_ID} role="alert" className="text-sm text-destructive">
-            {error.message}
-          </p>
-        ) : (
-          <p id={READBACK_ID} aria-live="polite" className="min-h-5 text-sm">
-            {parsed.ok ? formatManwon(parsed.value) : ''}
-          </p>
-        )}
-      </div>
+      <AmountField
+        labelledBy={HEADING_ID}
+        idPrefix="onboarding"
+        hint={field.hint}
+        errorMessage={error?.message}
+        readback={parsed.ok ? formatManwon(parsed.value) : ''}
+        registration={register(name, {
+          validate: (value) => {
+            const result = parseManwon(value)
+            return result.ok || AMOUNT_ERROR_MESSAGES[result.reason]
+          },
+          // 오류가 보이는 동안에만 고칠 때마다 다시 검사
+          //   - 처음 입력하는 중에는 오류를 띄우지 않음
+          onChange: () => {
+            if (error) void trigger(name)
+          },
+        })}
+      />
       <StepNav step={step} canGoNext />
     </form>
   )

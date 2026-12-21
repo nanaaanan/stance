@@ -287,7 +287,7 @@ function BudgetSection({
         <h2 id="result-budget" className="text-sm text-muted-foreground">
           검토 가능한 금액
         </h2>
-        <p className="text-3xl font-bold tabular-nums">
+        <p className="text-3xl font-semibold tabular-nums">
           {formatManwon(result.maxPriceManwon)}
         </p>
       </div>

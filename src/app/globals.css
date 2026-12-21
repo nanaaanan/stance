@@ -34,6 +34,8 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-highlight: var(--highlight);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -67,12 +69,19 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* 회색 바탕 위 본문 대비 4.5 이상이 되는 밝기 */
+  --muted-foreground: oklch(0.5 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  /* 판단이 필요한 배지 하나에만 쓰는 색
+     - 빨강, 파랑, 초록은 상승과 하락, 좋음과 나쁨으로 읽혀 피함 */
+  --highlight: oklch(0.45 0.15 285);
+  --highlight-foreground: oklch(1 0 0);
   --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  /* 입력칸 경계가 흰 바탕과 3 이상 대비되는 밝기
+     - 구분선인 --border와 값이 달라야 함 */
+  --input: oklch(0.62 0 0);
   --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);

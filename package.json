@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -28,6 +30,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "10.6.9",
+    "@storybook/nextjs-vite": "10.6.9",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@tailwindcss/postcss": "^4",
@@ -40,8 +44,10 @@
     "eslint-config-prettier": "^10.1.8",
     "fast-check": "4.11.0",
     "prettier": "^3.9.6",
+    "storybook": "10.6.9",
     "tailwindcss": "^4",
     "typescript": "^5",
+    "vite": "8.3.8",
     "vitest": "^4.1.12"
   }
 }
