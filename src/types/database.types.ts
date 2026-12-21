@@ -21,6 +21,7 @@ export type Database = {
           note: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -53,6 +54,7 @@ export type Database = {
           unchanged_count: number | null
           updated_count: number | null
         }
+        ComputedFields: never
         Insert: {
           deal_ym: string
           error_code?: string | null
@@ -93,25 +95,32 @@ export type Database = {
         Row: {
           apt_nm: string
           apt_seq: string
+          coord_source: string | null
           first_seen_at: string
           kapt_code: string | null
           kapt_fail_reason: string | null
           kapt_key: string | null
           last_seen_at: string
+          lat: number | null
+          lon: number | null
           match_source: string | null
           reb_complex_id: string | null
           reb_fail_reason: string | null
           road_key: string | null
           sgg_cd: string
         }
+        ComputedFields: never
         Insert: {
           apt_nm: string
           apt_seq: string
+          coord_source?: string | null
           first_seen_at?: string
           kapt_code?: string | null
           kapt_fail_reason?: string | null
           kapt_key?: string | null
           last_seen_at?: string
+          lat?: number | null
+          lon?: number | null
           match_source?: string | null
           reb_complex_id?: string | null
           reb_fail_reason?: string | null
@@ -121,11 +130,14 @@ export type Database = {
         Update: {
           apt_nm?: string
           apt_seq?: string
+          coord_source?: string | null
           first_seen_at?: string
           kapt_code?: string | null
           kapt_fail_reason?: string | null
           kapt_key?: string | null
           last_seen_at?: string
+          lat?: number | null
+          lon?: number | null
           match_source?: string | null
           reb_complex_id?: string | null
           reb_fail_reason?: string | null
@@ -155,6 +167,7 @@ export type Database = {
           kapt_area: number | null
           last_seen_at: string
         }
+        ComputedFields: never
         Insert: {
           apt_seq: string
           area_status: string
@@ -194,6 +207,77 @@ export type Database = {
             referencedRelation: "complex_registry_view"
             referencedColumns: ["apt_seq"]
           },
+          {
+            foreignKeyName: "complex_area_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: false
+            referencedRelation: "search_group_view"
+            referencedColumns: ["apt_seq"]
+          },
+        ]
+      }
+      complex_nearest: {
+        Row: {
+          apt_seq: string
+          refreshed_at: string
+          school_id: string
+          school_m: number
+          station_id: string
+          station_m: number
+        }
+        ComputedFields: never
+        Insert: {
+          apt_seq: string
+          refreshed_at: string
+          school_id: string
+          school_m: number
+          station_id: string
+          station_m: number
+        }
+        Update: {
+          apt_seq?: string
+          refreshed_at?: string
+          school_id?: string
+          school_m?: number
+          station_id?: string
+          station_m?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "complex_nearest_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: true
+            referencedRelation: "complex"
+            referencedColumns: ["apt_seq"]
+          },
+          {
+            foreignKeyName: "complex_nearest_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: true
+            referencedRelation: "complex_registry_view"
+            referencedColumns: ["apt_seq"]
+          },
+          {
+            foreignKeyName: "complex_nearest_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: true
+            referencedRelation: "search_group_view"
+            referencedColumns: ["apt_seq"]
+          },
+          {
+            foreignKeyName: "complex_nearest_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "place"
+            referencedColumns: ["place_id"]
+          },
+          {
+            foreignKeyName: "complex_nearest_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "place"
+            referencedColumns: ["place_id"]
+          },
         ]
       }
       deal_change_log: {
@@ -201,17 +285,18 @@ export type Database = {
           changed_at: string
           changed_fields: string[]
           id: number
-          old_row: Json
+          old_row: NonNullable<Json>
           rent_id: number | null
           run_id: number | null
           source_table: string
           trade_id: number | null
         }
+        ComputedFields: never
         Insert: {
           changed_at?: string
           changed_fields: string[]
           id?: never
-          old_row: Json
+          old_row: NonNullable<Json>
           rent_id?: number | null
           run_id?: number | null
           source_table: string
@@ -221,7 +306,7 @@ export type Database = {
           changed_at?: string
           changed_fields?: string[]
           id?: never
-          old_row?: Json
+          old_row?: NonNullable<Json>
           rent_id?: number | null
           run_id?: number | null
           source_table?: string
@@ -258,6 +343,37 @@ export type Database = {
           },
         ]
       }
+      place: {
+        Row: {
+          geog: unknown
+          kind: string
+          lat: number
+          line: string | null
+          lon: number
+          name: string
+          place_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          geog?: never
+          kind: string
+          lat: number
+          line?: string | null
+          lon: number
+          name: string
+          place_id: string
+        }
+        Update: {
+          geog?: never
+          kind?: string
+          lat?: number
+          line?: string | null
+          lon?: number
+          name?: string
+          place_id?: string
+        }
+        Relationships: []
+      }
       reb_complex: {
         Row: {
           approval_date: string | null
@@ -266,6 +382,7 @@ export type Database = {
           last_seen_at: string
           reb_complex_id: string
         }
+        ComputedFields: never
         Insert: {
           approval_date?: string | null
           first_seen_at?: string
@@ -308,6 +425,7 @@ export type Database = {
           umd_nm: string | null
           use_rr_right: string | null
         }
+        ComputedFields: never
         Insert: {
           apt_nm: string
           apt_seq: string
@@ -315,7 +433,7 @@ export type Database = {
           contract_term?: string | null
           contract_type?: string | null
           deal_date: string
-          deal_ym?: string | null
+          deal_ym?: never
           deposit: number
           exclu_use_ar: number
           first_seen_at?: string
@@ -340,7 +458,7 @@ export type Database = {
           contract_term?: string | null
           contract_type?: string | null
           deal_date?: string
-          deal_ym?: string | null
+          deal_ym?: never
           deposit?: number
           exclu_use_ar?: number
           first_seen_at?: string
@@ -373,6 +491,7 @@ export type Database = {
           window_end_ym: string
           window_start_ym: string
         }
+        ComputedFields: never
         Insert: {
           apt_seq: string
           group_id: string
@@ -412,6 +531,13 @@ export type Database = {
             referencedRelation: "complex_registry_view"
             referencedColumns: ["apt_seq"]
           },
+          {
+            foreignKeyName: "rent_group_stats_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: false
+            referencedRelation: "search_group_view"
+            referencedColumns: ["apt_seq"]
+          },
         ]
       }
       trade: {
@@ -447,6 +573,7 @@ export type Database = {
           umd_cd: string | null
           umd_nm: string | null
         }
+        ComputedFields: never
         Insert: {
           ambiguous_cancel?: boolean
           apt_dong?: string | null
@@ -458,7 +585,7 @@ export type Database = {
           cdeal_type?: string | null
           deal_amount: number
           deal_date: string
-          deal_ym?: string | null
+          deal_ym?: never
           dealing_gbn?: string | null
           estate_agent_sgg_nm?: string | null
           exclu_use_ar: number
@@ -490,7 +617,7 @@ export type Database = {
           cdeal_type?: string | null
           deal_amount?: number
           deal_date?: string
-          deal_ym?: string | null
+          deal_ym?: never
           dealing_gbn?: string | null
           estate_agent_sgg_nm?: string | null
           exclu_use_ar?: number
@@ -525,6 +652,7 @@ export type Database = {
           window_end_ym: string
           window_start_ym: string
         }
+        ComputedFields: never
         Insert: {
           approval_date?: string | null
           apt_seq: string
@@ -562,6 +690,13 @@ export type Database = {
             referencedRelation: "complex_registry_view"
             referencedColumns: ["apt_seq"]
           },
+          {
+            foreignKeyName: "trade_complex_stats_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: true
+            referencedRelation: "search_group_view"
+            referencedColumns: ["apt_seq"]
+          },
         ]
       }
       trade_group_stats: {
@@ -581,6 +716,7 @@ export type Database = {
           window_end_ym: string
           window_start_ym: string
         }
+        ComputedFields: never
         Insert: {
           apt_seq: string
           excluded_ambiguous: number
@@ -628,6 +764,13 @@ export type Database = {
             referencedRelation: "complex_registry_view"
             referencedColumns: ["apt_seq"]
           },
+          {
+            foreignKeyName: "trade_group_stats_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: false
+            referencedRelation: "search_group_view"
+            referencedColumns: ["apt_seq"]
+          },
         ]
       }
       user_budget: {
@@ -639,6 +782,7 @@ export type Database = {
           max_price_manwon: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           as_of: string
           binding_constraint: string
@@ -671,6 +815,7 @@ export type Database = {
           total_count: number | null
           valid_until: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       complex_area_registry_view: {
@@ -681,6 +826,7 @@ export type Database = {
           households: number | null
           reb_shared_count: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "complex_area_apt_seq_fkey"
@@ -696,6 +842,13 @@ export type Database = {
             referencedRelation: "complex_registry_view"
             referencedColumns: ["apt_seq"]
           },
+          {
+            foreignKeyName: "complex_area_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: false
+            referencedRelation: "search_group_view"
+            referencedColumns: ["apt_seq"]
+          },
         ]
       }
       complex_registry_view: {
@@ -706,6 +859,7 @@ export type Database = {
           reb_complex_id: string | null
           reb_shared_count: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "complex_reb_complex_id_fkey"
@@ -728,6 +882,7 @@ export type Database = {
           window_end_ym: string | null
           window_start_ym: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "trade_group_stats_apt_seq_fkey"
@@ -743,12 +898,43 @@ export type Database = {
             referencedRelation: "complex_registry_view"
             referencedColumns: ["apt_seq"]
           },
+          {
+            foreignKeyName: "trade_group_stats_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: false
+            referencedRelation: "search_group_view"
+            referencedColumns: ["apt_seq"]
+          },
         ]
+      }
+      search_group_view: {
+        Row: {
+          apt_nm: string | null
+          apt_seq: string | null
+          excluded_direct: number | null
+          group_id: string | null
+          group_label: number | null
+          last_valid_ym: string | null
+          max_area: number | null
+          max_price: number | null
+          min_area: number | null
+          min_price: number | null
+          sgg_cd: string | null
+          ungrouped_valid_count: number | null
+          valid_count: number | null
+          window_end_ym: string | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
     }
     Functions: {
-      refresh_rent_stats: { Args: never; Returns: Json }
-      refresh_trade_stats: { Args: never; Returns: Json }
+      refresh_complex_nearest: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      refresh_rent_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      refresh_trade_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       trade_stat_reason: {
         Args: {
           p_ambiguous_cancel: boolean

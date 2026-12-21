@@ -1,0 +1,133 @@
+import 'server-only'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  filterConditions,
+  pageRange,
+  sectionConditions,
+  sectionOrder,
+  type SearchFilters,
+  type SectionRequest,
+} from '@/lib/domain/search-query'
+import type { Database } from '@/types/database.types'
+
+// 검색 목록의 한 줄
+//   - groupId가 null이면 표시그룹이 없는 단지
+//   - validCount가 null이면 통계 행이 없는 것
+//   - validCount가 0이면 창 안에 유효 거래가 없는 것
+//   - 가격은 표시그룹 전체의 값
+//   - 면적 구간으로 걸러도 그 구간만의 가격이 아님
+export type SearchGroupRow = {
+  aptSeq: string
+  aptName: string
+  sggCd: string
+  groupId: string | null
+  groupLabel: number | null
+  minAreaM2: number | null
+  maxAreaM2: number | null
+  validCount: number | null
+  minPriceManwon: number | null
+  maxPriceManwon: number | null
+  lastValidYm: string | null
+  excludedDirect: number | null
+  ungroupedValidCount: number | null
+  statsWindowEndYm: string | null
+}
+
+export type SearchGroupsResult =
+  | { ok: true; rows: SearchGroupRow[]; total: number }
+  | { ok: false; code: string }
+
+// 한 줄의 리터럴로 둘 것
+//   - 문자열을 이어 붙이면 타입이 string이 되어 응답 행의 타입을 추론하지 못함
+const COLUMNS =
+  'apt_seq,apt_nm,sgg_cd,group_id,group_label,min_area,max_area,valid_count,min_price,max_price,last_valid_ym,excluded_direct,ungrouped_valid_count,window_end_ym' as const
+
+// 묶음 하나의 한 쪽과 그 묶음의 전체 건수
+//   - 공개 데이터라 로그인 여부와 무관하게 같은 결과
+//   - 상한은 앱이 계산한 정수
+//   - DB는 비교만 함
+export async function searchGroups(
+  supabase: SupabaseClient<Database>,
+  query: {
+    request: SectionRequest
+    filters: SearchFilters
+    limit: number
+    offset: number
+  },
+): Promise<SearchGroupsResult> {
+  const conditions = sectionConditions(query.request)
+  if (conditions === null) return { ok: false, code: 'bad_ceilings' }
+  const range = pageRange(query)
+  if (range === null) return { ok: false, code: 'bad_page' }
+
+  let builder = supabase
+    .from('search_group_view')
+    .select(COLUMNS, { count: 'exact' })
+
+  for (const condition of [...conditions, ...filterConditions(query.filters)]) {
+    if (condition.op === 'or') builder = builder.or(condition.expression)
+    else if (condition.op === 'eq') {
+      builder = builder.eq(condition.column, condition.value)
+    } else if (condition.op === 'gt') {
+      builder = builder.gt(condition.column, condition.value)
+    } else builder = builder.lte(condition.column, condition.value)
+  }
+  for (const key of sectionOrder(query.request.section)) {
+    builder = builder.order(key.column, {
+      ascending: key.ascending,
+      nullsFirst: key.nullsFirst,
+    })
+  }
+
+  const { data, count, error } = await builder.range(range.from, range.to)
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  // 건수가 빠진 응답을 0건으로 읽지 않음
+  if (count === null) return { ok: false, code: 'no_count' }
+
+  const rows: SearchGroupRow[] = []
+  for (const row of data) {
+    // 뷰의 칸은 타입에서 전부 nullable
+    //   - 단지의 세 칸은 실제로는 항상 있음
+    if (row.apt_seq === null || row.apt_nm === null || row.sgg_cd === null) {
+      return { ok: false, code: 'bad_row' }
+    }
+    rows.push({
+      aptSeq: row.apt_seq,
+      aptName: row.apt_nm,
+      sggCd: row.sgg_cd,
+      groupId: row.group_id,
+      groupLabel: row.group_label,
+      minAreaM2: row.min_area,
+      maxAreaM2: row.max_area,
+      validCount: row.valid_count,
+      minPriceManwon: row.min_price,
+      maxPriceManwon: row.max_price,
+      lastValidYm: row.last_valid_ym,
+      excludedDirect: row.excluded_direct,
+      ungroupedValidCount: row.ungrouped_valid_count,
+      statsWindowEndYm: row.window_end_ym,
+    })
+  }
+  return { ok: true, rows, total: count }
+}
+
+export type DataAsOfResult =
+  { ok: true; asOf: string | null } | { ok: false; code: string }
+
+// 매매 원장을 마지막으로 확인한 시각
+//   - 거래가 한건도 없으면 null
+//   - 통계의 refreshed_at은 계산 시각이라 이 값을 대신할 수 없음
+//   - 인덱스가 없는 칸이라 요청마다 부르지 말고 결과를 캐시할 것
+//     - 인덱스를 걸면 수집 때마다 모든 행의 인덱스가 바뀜
+export async function getDataAsOf(
+  supabase: SupabaseClient<Database>,
+): Promise<DataAsOfResult> {
+  const { data, error } = await supabase
+    .from('trade')
+    .select('last_seen_at')
+    .order('last_seen_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  return { ok: true, asOf: data?.last_seen_at ?? null }
+}
