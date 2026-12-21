@@ -1,5 +1,6 @@
 'use client'
 
+import * as Sentry from '@sentry/nextjs'
 import { useEffect } from 'react'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './globals.css'
@@ -18,6 +19,9 @@ type GlobalErrorProps = {
 export default function GlobalError({ error, retry }: GlobalErrorProps) {
   useEffect(() => {
     console.error(error)
+    // digest가 있으면 서버에서 난 오류
+    //   - 서버가 이미 보고했으므로 다시 보내지 않음
+    if (!error.digest) Sentry.captureException(error)
   }, [error])
 
   return (
