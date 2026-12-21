@@ -3,6 +3,8 @@ import {
   DRAFT_STORAGE_KEY,
   firstIncompleteStep,
   parseDraft,
+  savedViewpoint,
+  withDirection,
   serializeDraft,
   type OnboardingDraft,
   type OnboardingProgress,
@@ -175,5 +177,83 @@ describe('firstIncompleteStep', () => {
         budget: { cash: '', income: '', existingDebt: '0' },
       }),
     ).toBe(1)
+  })
+})
+
+describe('savedViewpoint', () => {
+  const answers = {
+    q1: 'yes',
+    q2: 'within',
+    q3: 'fine',
+    q4: 'not_yet',
+  } as const
+  const draft = { step: 8, viewpoint: answers, chosenDirection: null }
+
+  it('보존한 답이 없으면 none', () => {
+    expect(savedViewpoint(null)).toEqual({ kind: 'none' })
+  })
+
+  it('답이 다 차지 않았으면 none', () => {
+    expect(
+      savedViewpoint({ ...draft, viewpoint: { ...answers, q4: null } }),
+    ).toEqual({ kind: 'none' })
+  })
+
+  it('답이 다 차지 않았으면 직접 고른 값이 있어도 none', () => {
+    expect(
+      savedViewpoint({
+        step: 3,
+        viewpoint: { ...answers, q3: null },
+        chosenDirection: 'asset',
+      }),
+    ).toEqual({ kind: 'none' })
+  })
+
+  it('진단이 한쪽으로 나오면 그 관점', () => {
+    expect(savedViewpoint(draft)).toEqual({
+      kind: 'set',
+      direction: 'residence',
+    })
+  })
+
+  it('직접 고른 관점이 진단보다 먼저', () => {
+    expect(savedViewpoint({ ...draft, chosenDirection: 'asset' })).toEqual({
+      kind: 'set',
+      direction: 'asset',
+    })
+  })
+
+  it('직접 골라야 하는 조합인데 고르지 않았으면 choose', () => {
+    const unsure = {
+      ...draft,
+      viewpoint: { ...answers, q1: 'unsure' as const },
+    }
+    expect(savedViewpoint(unsure)).toEqual({ kind: 'choose' })
+    expect(savedViewpoint({ ...unsure, chosenDirection: 'residence' })).toEqual(
+      {
+        kind: 'set',
+        direction: 'residence',
+      },
+    )
+  })
+})
+
+describe('withDirection', () => {
+  it('직접 고른 관점만 바꾸고 답과 단계는 그대로', () => {
+    const draft = {
+      step: 8,
+      viewpoint: {
+        q1: 'yes',
+        q2: 'within',
+        q3: 'fine',
+        q4: 'not_yet',
+      } as const,
+      chosenDirection: null,
+    }
+    expect(withDirection(draft, 'asset')).toEqual({
+      ...draft,
+      chosenDirection: 'asset',
+    })
+    expect(draft.chosenDirection).toBeNull()
   })
 })

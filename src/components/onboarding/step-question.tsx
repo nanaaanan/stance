@@ -280,6 +280,10 @@ function FirstHomeStep({
         return
       }
       setOutcome({ request, result: result.data })
+      // 저장 전에 받아 둔 화면을 버림
+      //   - 뒤로 가기는 브라우저에 남은 화면을 다시 씀
+      //   - 버리지 않으면 검색 화면이 저장 전의 예산 없음으로 돌아옴
+      router.refresh()
       router.push(RESULT_HREF)
     } catch {
       if (mounted.current) {
