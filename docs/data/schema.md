@@ -343,6 +343,29 @@ rent   (apt_seq, deal_date, exclu_use_ar, floor, deposit, monthly_rent)
 
 매매 파생값 행이 없는 그룹은 이 뷰에 없다. 판정 라벨이나 임계값은 붙이지 않는다. 비율이 1을 넘는 그룹도 값 그대로 나온다.
 
+### search_group_view (뷰)
+
+검색 목록의 한 줄이다. `complex`에서 출발해 `complex_area`의 표시그룹, `trade_group_stats`, `trade_complex_stats`를 차례로 왼쪽 조인한다. 단지의 표시그룹마다 한 행이고, 표시그룹이 없는 단지는 `group_id`가 NULL인 한 행으로 남는다. 저장하지 않는 뷰이며 `security_invoker`로 바탕 표의 권한을 따른다.
+
+| 컬럼 | 비고 |
+| --- | --- |
+| `apt_seq` `apt_nm` `sgg_cd` | `complex`의 값. `sgg_cd`는 그 단지의 거래가 가장 많이 조회된 구 |
+| `group_id` `group_label` | 표시그룹. 없는 단지는 NULL |
+| `min_area` `max_area` | 표시그룹에 속한 전용면적의 최솟값과 최댓값 |
+| `valid_count` `min_price` `max_price` `last_valid_ym` `excluded_direct` | `trade_group_stats`의 값 |
+| `ungrouped_valid_count` `window_end_ym` | `trade_complex_stats`의 값 |
+
+읽는 쪽은 다음을 구분한다.
+
+| 값 | 뜻 |
+| --- | --- |
+| `valid_count`가 1 이상 | 창 안에 유효 거래가 있고 가격이 있음 |
+| `valid_count`가 0 | 창 안에 유효 거래가 없음. `last_valid_ym`이 있으면 그 달이 마지막 거래 |
+| `valid_count`가 NULL | 통계 행이 없음. 표시그룹이 없는 단지, 현재 거래가 하나도 없는 그룹, 통계 갱신 뒤에 생긴 그룹이 여기에 든다. 이 값만으로 셋을 가릴 수 없다 |
+| `window_end_ym`이 NULL | 그 단지의 통계를 아직 계산하지 않음 |
+
+`min_price`는 표시그룹 전체의 최저가다. 면적 구간으로 걸러도 그 구간에 속한 면적만의 가격이 되지 않는다. 표시그룹의 모수는 통계 갱신 함수와 같이 `complex_area`의 모든 행이며 잔존 행을 따로 빼지 않는다.
+
 ### complex
 
 화면이 읽는 단지 마스터다. 한 행은 `apt_seq` 로 식별되는 단지 하나를 뜻한다.
@@ -833,6 +856,7 @@ commit;
 | `collect_count_history` (뷰)    | 접근 불가                       | 읽기만                      |
 | `trade_group_stats` `trade_complex_stats` `rent_group_stats` | 읽기만 | 읽기만. 쓰기는 갱신 함수 내부에서만 |
 | `group_jeonse_ratio_view` (뷰) | 읽기만 | 읽기만 |
+| `search_group_view` (뷰) | 읽기만 | 읽기만 |
 | `place` | 읽기만 | 읽기, 넣기, 고치기 |
 | `complex_nearest` | 읽기만 | 읽기만. 쓰기는 갱신 함수 내부에서만 |
 
