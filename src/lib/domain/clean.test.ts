@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   classifyTrade,
@@ -290,5 +291,135 @@ describe('summarizeTrades', () => {
     expect(validOnly.validCount).toBe(all.validCount)
     expect(validOnly.minPrice).toBe(all.minPrice)
     expect(validOnly.maxPrice).toBe(all.maxPrice)
+  })
+})
+
+// 임의의 거래 행
+//   - 분류를 정하는 네 칸의 값을 실제에 없는 조합까지 섞음
+//   - 계약월은 창의 안과 밖에 걸치게 함
+const anyTrade: fc.Arbitrary<TradeForStats> = fc.record({
+  deal_ym: fc.option(
+    fc.constantFrom('202512', '202601', '202606', '202612', '202701'),
+    { nil: null },
+  ),
+  deal_amount: fc.integer({ min: 1, max: 9_999_999 }),
+  trade_count: fc.integer({ min: 1, max: 5 }),
+  is_current: fc.boolean(),
+  ambiguous_cancel: fc.boolean(),
+  cdeal_type: fc.constantFrom(null, 'O', 'X'),
+  dealing_gbn: fc.constantFrom(null, '직거래', '중개거래', ''),
+})
+
+describe('정제의 성질', () => {
+  it('유효 거래만 남기는 일은 두번 해도 한번 한 것과 같음', () => {
+    fc.assert(
+      fc.property(fc.array(anyTrade), (trades) => {
+        const once = selectValidTrades(trades)
+        expect(selectValidTrades(once)).toEqual(once)
+      }),
+    )
+  })
+
+  it('남긴 거래는 받은 거래의 일부이고 순서가 그대로', () => {
+    fc.assert(
+      fc.property(fc.array(anyTrade), (trades) => {
+        const kept = selectValidTrades(trades)
+        let from = 0
+        for (const trade of kept) {
+          const at = trades.indexOf(trade, from)
+          expect(at).toBeGreaterThanOrEqual(from)
+          from = at + 1
+        }
+      }),
+    )
+  })
+
+  it('유효 거래만 다시 요약해도 건수와 두 가격이 같고 제외 건수는 0', () => {
+    fc.assert(
+      fc.property(fc.array(anyTrade), (trades) => {
+        const all = summarizeTrades(trades, WINDOW)
+        const validOnly = summarizeTrades(selectValidTrades(trades), WINDOW)
+        expect(validOnly).toEqual({
+          validCount: all.validCount,
+          minPrice: all.minPrice,
+          maxPrice: all.maxPrice,
+          excludedAmbiguous: 0,
+          excludedCancel: 0,
+          excludedDirect: 0,
+        })
+      }),
+    )
+  })
+
+  it('창 안의 현재 행은 유효와 제외 세 칸 가운데 정확히 한 칸에 셈', () => {
+    fc.assert(
+      fc.property(fc.array(anyTrade), (trades) => {
+        const summary = summarizeTrades(trades, WINDOW)
+        const expected = trades
+          .filter(
+            (trade) =>
+              trade.is_current &&
+              trade.deal_ym !== null &&
+              trade.deal_ym >= WINDOW.startYm &&
+              trade.deal_ym <= WINDOW.endYm,
+          )
+          .reduce((sum, trade) => sum + trade.trade_count, 0)
+        expect(
+          summary.validCount +
+            summary.excludedAmbiguous +
+            summary.excludedCancel +
+            summary.excludedDirect,
+        ).toBe(expected)
+      }),
+    )
+  })
+
+  it('요약의 각 칸이 우선순위 표로 따로 센 값과 같음', () => {
+    const reasonOf = (trade: TradeForStats) =>
+      (
+        [
+          [!trade.is_current, '정정됨'],
+          [trade.ambiguous_cancel, '해제 불분명'],
+          [trade.cdeal_type !== null, '해제'],
+          [trade.dealing_gbn === '직거래', '직거래'],
+        ] as const
+      ).find(([hit]) => hit)?.[1] ?? '유효'
+
+    fc.assert(
+      fc.property(fc.array(anyTrade), (trades) => {
+        const inWindow = trades.filter(
+          (trade) =>
+            trade.deal_ym !== null &&
+            trade.deal_ym >= WINDOW.startYm &&
+            trade.deal_ym <= WINDOW.endYm,
+        )
+        const count = (reason: string) =>
+          inWindow
+            .filter((trade) => reasonOf(trade) === reason)
+            .reduce((sum, trade) => sum + trade.trade_count, 0)
+        const prices = inWindow
+          .filter((trade) => reasonOf(trade) === '유효')
+          .map((trade) => trade.deal_amount)
+
+        expect(summarizeTrades(trades, WINDOW)).toEqual({
+          validCount: count('유효'),
+          minPrice: prices.length ? Math.min(...prices) : null,
+          maxPrice: prices.length ? Math.max(...prices) : null,
+          excludedAmbiguous: count('해제 불분명'),
+          excludedCancel: count('해제'),
+          excludedDirect: count('직거래'),
+        })
+      }),
+    )
+  })
+
+  it('행의 순서를 바꿔도 요약이 같음', () => {
+    fc.assert(
+      fc.property(fc.array(anyTrade), (trades) => {
+        expect(summarizeTrades([...trades].reverse(), WINDOW)).toEqual(
+          summarizeTrades(trades, WINDOW),
+        )
+      }),
+    )
   })
 })

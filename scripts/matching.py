@@ -1,7 +1,8 @@
 """도로명 매칭 규칙과 그 규칙이 사용하는 값 정규화.
 
 K-apt CSV 전체를 읽어 구별 도로명 사전으로 파티션하고, 단지별 대표 거래 행을
-골라 도로명 후보를 조회한다. 이름이나 지번 폴백은 사용하지 않는다.
+골라 도로명 후보를 조회한다. 관리정보 층에는 이름이나 지번 폴백을 쓰지 않는다.
+단지 명부 층은 도로명 판정 뒤에 이름과 면적으로 후보를 좁힌다 (resolve_reb).
 
 road_key 를 바꿀 때는 scripts/recon.py 의 road_key 와 반환 문자열을 다시 대조한다.
 
@@ -385,8 +386,10 @@ class RebIndex:
                 sys.exit(f"[중단] 명부 구 코드 없음: {code}")
             self._rows.append((districts[code], complex_id, reb_key(row.get("도로명주소"))))
             self.metadata[complex_id] = {
+                "gu": districts[code],
                 "name": str(row.get("단지명_공시가격") or "").strip(),
                 "approval_date": str(row.get("사용승인일") or "").strip(),
+                "lot_address": str(row.get("주소") or "").strip(),
             }
         self.source_rows = len(rows)
         self.key_rows = sum(bool(address) for _, _, address in self._rows)
@@ -450,6 +453,120 @@ def match_reb_complex(index, gu_names, rows, representative, active_variants=Non
     key = road_key(head.get("road_nm"), head.get("road_nm_bonbun"),
                    head.get("road_nm_bubun"))
     return match_reb(index, gu_names, key, active_variants, raw_first=raw_first)
+
+
+REB_SOURCE_NAME = "같은 주소 후보 중 이름 일치"
+REB_SOURCE_AREA = "같은 주소 후보 중 면적 포함"
+REB_SOURCE_DISTRICT = "같은 구 이름 일치와 면적 포함"
+REB_FAIL_AMBIGUOUS = "후보 2개 이상(모호)"
+REB_FAIL_NONE = "후보 없음"
+REB_FAIL_SIBLING = "명부 행이 다른 단지와 이름 일치"
+REB_AREA_LIMIT = Decimal("0.5")
+
+
+def areas_contained(trade_areas, registry_areas, limit=REB_AREA_LIMIT) -> bool:
+    """거래 면적 전부가 명부 면적 가운데 하나와 limit 이내인지."""
+    # 한쪽이 비면 포함 아님
+    #   - 비교할 면적이 없는 것을 근거로 삼지 않음
+    if not trade_areas or not registry_areas:
+        return False
+    return all(any(abs(area - known) <= limit for known in registry_areas)
+               for area in trade_areas)
+
+
+def resolve_reb(results, complexes, metadata, registry_areas, limit=REB_AREA_LIMIT):
+    """도로명 판정 뒤에 이름과 면적으로 후보를 좁히는 단계.
+
+    results         apt_seq -> match_reb 결과
+    complexes       apt_seq -> {"name", "gu_names", "areas"}
+    metadata        명부 번호 -> {"gu", "name"}
+    registry_areas  명부 번호 -> 면적 집합
+    """
+    # 추측으로 붙이지 않음
+    #   - 단계마다 조건을 채우는 후보가 정확히 하나일 때만 붙임
+    #   - 아니면 도로명 판정의 실패 사유를 그대로 둠
+    # 결과는 단지를 도는 순서와 무관
+    #   - 단계마다 직전 단계가 끝난 전체 상태만 읽음
+    output = {apt_seq: dict(result) for apt_seq, result in results.items()}
+
+    def name_of(apt_seq):
+        return str(complexes[apt_seq]["name"] or "").strip()
+
+    def contained(apt_seq, complex_id):
+        return areas_contained(complexes[apt_seq]["areas"],
+                               registry_areas.get(complex_id, ()), limit)
+
+    def attach(apt_seq, complex_id, source):
+        output[apt_seq].update(reb_complex_id=complex_id, reb_match_source=source,
+                               fail_reason="")
+
+    # 같은 주소의 후보가 여럿일 때
+    #   - 이름이 같은 후보가 하나면 그 후보
+    #   - 이름이 같은 후보가 없으면 면적으로 남는 후보가 하나일 때만
+    #   - 이름 단계에 면적 조건을 걸지 않음
+    #     - 명부의 면적 목록이 실거래보다 적은 단지가 흔함
+    for apt_seq, result in output.items():
+        if result["reb_complex_id"] or len(result["candidates"]) < 2:
+            continue
+        name = name_of(apt_seq)
+        named = [complex_id for complex_id in result["candidates"]
+                 if name and metadata[complex_id]["name"] == name]
+        if len(named) == 1:
+            attach(apt_seq, named[0], REB_SOURCE_NAME)
+        elif not named:
+            fitting = [complex_id for complex_id in result["candidates"]
+                       if contained(apt_seq, complex_id)]
+            if len(fitting) == 1:
+                attach(apt_seq, fitting[0], REB_SOURCE_AREA)
+
+    # 한 명부 번호에 여러 단지가 붙었을 때
+    #   - 그중 이름이 같은 단지가 하나면 나머지는 틀리게 붙은 것으로 보고 뗌
+    #   - 같은 필지를 나눠 등록한 단지와 재건축 전후의 단지가 같은 주소를 씀
+    owners = collections.defaultdict(list)
+    for apt_seq, result in output.items():
+        if result["reb_complex_id"]:
+            owners[result["reb_complex_id"]].append(apt_seq)
+    for complex_id, apt_seqs in owners.items():
+        if len(apt_seqs) < 2:
+            continue
+        same = [apt_seq for apt_seq in apt_seqs
+                if name_of(apt_seq) == metadata[complex_id]["name"]]
+        if len(same) != 1:
+            continue
+        for apt_seq in apt_seqs:
+            if apt_seq != same[0]:
+                output[apt_seq].update(reb_complex_id="", reb_match_source="",
+                                       fail_reason=REB_FAIL_SIBLING)
+
+    # 같은 주소에 후보가 없을 때
+    #   - 같은 구에서 이름이 같은 명부 행이 하나
+    #   - 그 행을 아직 아무도 쓰지 않음
+    #   - 거래 면적이 그 행의 면적에 전부 들어감
+    #   - 같은 행을 노리는 단지가 둘이면 둘 다 붙이지 않음
+    # 이름만으로 붙이지 않음
+    #   - 같은 구에 이름이 같은 다른 단지가 있음
+    used = {result["reb_complex_id"] for result in output.values()
+            if result["reb_complex_id"]}
+    by_name = collections.defaultdict(list)
+    for complex_id, item in metadata.items():
+        if item["name"]:
+            by_name[(item["gu"], item["name"])].append(complex_id)
+    claims = collections.defaultdict(list)
+    for apt_seq, result in output.items():
+        if result["fail_reason"] not in (REB_FAIL_NONE, REB_FAIL_SIBLING):
+            continue
+        name = name_of(apt_seq)
+        found = {complex_id for gu in complexes[apt_seq]["gu_names"]
+                 for complex_id in by_name.get((gu, name), ())}
+        if len(found) != 1:
+            continue
+        complex_id = next(iter(found))
+        if complex_id not in used and contained(apt_seq, complex_id):
+            claims[complex_id].append(apt_seq)
+    for complex_id, apt_seqs in claims.items():
+        if len(apt_seqs) == 1:
+            attach(apt_seqs[0], complex_id, REB_SOURCE_DISTRICT)
+    return output
 
 
 def measure_reb_contribution(index, trade_rows, representative, active_variants=None,

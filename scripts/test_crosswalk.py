@@ -142,7 +142,7 @@ class RebCrosswalkTest(unittest.TestCase):
         self.entries = [
             ("11110100000001", "테스트로 1", "거래단지", "2000-01-01"),
             ("11110100000002", "테스트로 2", "거래단지", "2000-01-01"),
-            ("11110100000003", "테스트로 2", "다른이름", "2000-01-01"),
+            ("11110100000003", "테스트로 2", "거래단지", "2000-01-01"),
             ("11110100000004", "테스트로 4", "거래단지", "2000-02-30"),
         ]
         source = self.path / "snapshot.csv"
@@ -229,7 +229,7 @@ class RebCrosswalkTest(unittest.TestCase):
         self.assertEqual(stats["trade_year_missing"], 1)
         self.assertEqual(stats["approval_date_missing"], 1)
         self.assertEqual(stats["same_name"], 3)
-        self.assertEqual(stats["ambiguous_names"], {1: 1})
+        self.assertEqual(stats["ambiguous_names"], {2: 1})
         self.assertEqual(stats["year_pairs"], [(-10, "A1", "거래단지", "거래단지", 1990, 2000)])
         self.assertIn("미측정 (원본 경로 미지정)", "\n".join(crosswalk.reb_report_lines(stats, self.index)))
         self.assertEqual(self.build(list(reversed(trades))), (walk, failures, results))
@@ -246,6 +246,103 @@ class RebCrosswalkTest(unittest.TestCase):
         stats = crosswalk.observe_reb(walk, results, trades, self.index, other)
         self.assertEqual(stats["other_only"], 1)
         self.assertEqual(walk[1]["reb_complex_id"], "")
+
+    def test_name_and_area_steps_reach_outputs(self):
+        source = self.path / "named.csv"
+        self.write_registry(source, [
+            ("11110100000011", "테스트로 2", "한빛1단지", "2000-01-01"),
+            ("11110100000012", "테스트로 2", "한빛2단지", "2000-01-01"),
+            ("11110100000013", "다른길 9", "새솔", "2000-01-01"),
+        ])
+        index = matching.RebIndex(source, hashlib.sha256(source.read_bytes()).hexdigest())
+        trades = [
+            trade_row("N1", "테스트로", "2", district="종로구", code="11110", name="한빛2단지"),
+            trade_row("N2", "테스트로", "2", district="종로구", code="11110", name="옛이름"),
+            trade_row("N3", "테스트로", "7", district="종로구", code="11110", name="새솔"),
+            trade_row("N4", "테스트로", "8", district="종로구", code="11110", name="새솔아님"),
+        ]
+        rent = [{"apt_seq": "N3", "exclu_use_ar": Decimal("84.9")}]
+        areas = {
+            "11110100000011": {Decimal("59")},
+            "11110100000012": {Decimal("114")},
+            "11110100000013": {Decimal("59"), Decimal("84.9")},
+        }
+        walk, failures = crosswalk.build_rows(trades, self.kapt_indexes, self.kapt_variants)
+        walk, failures, _ = crosswalk.add_reb_layer(walk, failures, trades, index, areas, rent)
+        by_apt = {row["apt_seq"]: row for row in walk}
+        self.assertEqual(
+            {apt: (row["reb_complex_id"], row["reb_match_source"]) for apt, row in by_apt.items()},
+            {
+                "N1": ("11110100000012", matching.REB_SOURCE_NAME),
+                "N2": ("11110100000011", matching.REB_SOURCE_AREA),
+                "N3": ("11110100000013", matching.REB_SOURCE_DISTRICT),
+                "N4": ("", ""),
+            })
+        self.assertEqual(
+            [(row["apt_seq"], row["fail_reason"]) for row in failures
+             if row["fail_layer"] == "단지 명부"],
+            [("N4", "후보 없음")])
+
+    def test_rent_area_outside_registry_blocks_district_step(self):
+        source = self.path / "named.csv"
+        self.write_registry(source, [("11110100000013", "다른길 9", "새솔", "2000-01-01")])
+        index = matching.RebIndex(source, hashlib.sha256(source.read_bytes()).hexdigest())
+        trades = [trade_row("N3", "테스트로", "7", district="종로구", code="11110", name="새솔")]
+        areas = {"11110100000013": {Decimal("59")}}
+        walk, failures = crosswalk.build_rows(trades, self.kapt_indexes, self.kapt_variants)
+        rent = [{"apt_seq": "N3", "exclu_use_ar": Decimal("84.9")}]
+        walk, _, _ = crosswalk.add_reb_layer(walk, failures, trades, index, areas, rent)
+        self.assertEqual(walk[0]["reb_complex_id"], "")
+
+    def test_rent_district_widens_the_name_search(self):
+        source = self.path / "named.csv"
+        self.write_registry(source, [
+            ("11110100000013", "다른길 9", "새솔", "2000-01-01"),
+            ("11140100000013", "다른길 9", "새솔", "2000-01-01"),
+        ])
+        index = matching.RebIndex(source, hashlib.sha256(source.read_bytes()).hexdigest())
+        trades = [trade_row("N3", "테스트로", "7", district="종로구", code="11110", name="새솔")]
+        areas = {"11110100000013": {Decimal("59")}, "11140100000013": {Decimal("59")}}
+        for rent, expected in (
+            ([{"apt_seq": "N3", "exclu_use_ar": Decimal("59")}], "11110100000013"),
+            ([{"apt_seq": "N3", "exclu_use_ar": Decimal("59"), "_district_name": "중구"}], ""),
+        ):
+            walk, failures = crosswalk.build_rows(trades, self.kapt_indexes, self.kapt_variants)
+            walk, _, _ = crosswalk.add_reb_layer(walk, failures, trades, index, areas, rent)
+            self.assertEqual(walk[0]["reb_complex_id"], expected)
+
+    def test_lot_agreement(self):
+        rows = [{"umd_nm": "청운동", "jibun": "56-45"}, {"umd_nm": "청운동", "jibun": "1"}]
+        address = "서울특별시 종로구 청운동 56-45"
+        self.assertEqual(crosswalk.lot_agreement(rows, address), "일치")
+        self.assertEqual(crosswalk.lot_agreement(rows[1:], address), "불일치")
+        # 앞 글자가 다른 지번과 동을 같은 것으로 보지 않음
+        self.assertEqual(crosswalk.lot_agreement(
+            [{"umd_nm": "청운동", "jibun": "6-45"}], address), "불일치")
+        self.assertEqual(crosswalk.lot_agreement(
+            [{"umd_nm": "운동", "jibun": "56-45"}], address), "불일치")
+        self.assertEqual(crosswalk.lot_agreement(
+            [{"umd_nm": "청운동", "jibun": None}, {"umd_nm": " ", "jibun": "1"}], address),
+            "지번 없음")
+        self.assertEqual(crosswalk.lot_agreement(rows, ""), "지번 없음")
+
+    def test_lot_report_lists_only_new_step_mismatches(self):
+        walk = [
+            {"apt_seq": "A", "apt_nm": "가", "reb_complex_id": "11110100000001",
+             "reb_match_source": "원문 일치"},
+            {"apt_seq": "B", "apt_nm": "나", "reb_complex_id": "11110100000002",
+             "reb_match_source": matching.REB_SOURCE_NAME},
+            {"apt_seq": "C", "apt_nm": "다", "reb_complex_id": "", "reb_match_source": ""},
+        ]
+        trades = [{"apt_seq": "A", "umd_nm": "가동", "jibun": "9"},
+                  {"apt_seq": "B", "umd_nm": "나동", "jibun": "9"}]
+        for item in self.index.metadata.values():
+            item["lot_address"] = "서울특별시 종로구 다동 1"
+        counts, mismatches = crosswalk.observe_lots(walk, trades, self.index)
+        self.assertEqual(counts["원문 일치"], {"불일치": 1})
+        self.assertEqual(mismatches, [(matching.REB_SOURCE_NAME, "B", "나", "거래단지")])
+        lines = crosswalk.lot_report_lines(counts, mismatches)
+        self.assertIn("새 단계의 지번 불일치 전체 (1건):", lines)
 
     def test_raw_missing_and_snapshot_mismatch_stop(self):
         with self.assertRaisesRegex(SystemExit, "원본 읽기 실패"):

@@ -64,7 +64,10 @@ ROAD_FAILURE_REASONS = {
 
 FAILURE_REASONS = {
     "관리정보": ROAD_FAILURE_REASONS,
-    "단지 명부": {"후보 없음", "후보 2개 이상(모호)", "도로명 키 생성 불가"},
+    "단지 명부": {
+        "후보 없음", "후보 2개 이상(모호)", "도로명 키 생성 불가",
+        "명부 행이 다른 단지와 이름 일치",
+    },
     "면적": AREA_FAILURE_REASONS,
 }
 
