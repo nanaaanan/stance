@@ -12,10 +12,12 @@ import {
   alternativeCount,
   CLOSEST_COUNT,
   LIST_PAGE_SIZE,
+  PREVIEW_COUNT,
   listSequence,
   pageCount,
   planPage,
   thinSampleMessage,
+  type DistrictFloor,
   type ListParams,
   type SectionTotal,
 } from '@/lib/domain/search-list'
@@ -34,6 +36,7 @@ import type { Database } from '@/types/database.types'
 import {
   countGroups,
   getDataAsOf,
+  getFloorPrice,
   searchGroups,
   type SearchGroupRow,
 } from './search'
@@ -310,6 +313,107 @@ export async function loadDataAsOf(): Promise<
   try {
     return { ok: true, asOf: await cachedDataAsOf() }
   } catch {
+    return { ok: false }
+  }
+}
+
+export type BudgetPreviewResult =
+  { ok: true; cards: ListCard[]; total: number } | { ok: false; code: string }
+
+// 예산 안에 드는 곳의 앞머리
+//   - 목록의 예산 안 묶음과 같은 조건, 같은 순서
+//   - 검색 화면으로 넘어갔을 때 맨 위에 같은 곳이 보임
+export async function loadBudgetPreview(
+  supabase: SupabaseClient<Database>,
+  budgetManwon: number,
+  policy: CostPolicy,
+): Promise<BudgetPreviewResult> {
+  const result = await searchGroups(supabase, {
+    request: {
+      section: 'within',
+      ceilings: priceCeilings(budgetManwon, policy),
+    },
+    filters: { sggCd: null, areaBand: null },
+    limit: PREVIEW_COUNT,
+    offset: 0,
+  })
+  if (!result.ok) return result
+  return {
+    ok: true,
+    total: result.total,
+    cards: result.rows.map((row) => ({
+      row,
+      verdict: judgeAffordability(
+        {
+          budgetManwon,
+          validCount: row.validCount,
+          minPriceManwon: row.minPriceManwon,
+          maxPriceManwon: row.maxPriceManwon,
+          minAreaM2: row.minAreaM2,
+          maxAreaM2: row.maxAreaM2,
+        },
+        policy,
+      ),
+      alternatives: null,
+    })),
+  }
+}
+
+const FLOORS_REVALIDATE_SECONDS = 3600
+
+// 구마다의 최저가
+//   - 구 하나에 요청 둘이라 요청마다 부르지 말고 캐시할 것
+//   - 한 구라도 읽지 못하면 전체를 실패로 봄
+//     - 빠진 구를 거래 없는 구로 세면 안내하는 숫자가 틀림
+//   - 읽기 실패는 캐시에 남기지 않도록 예외로 바꿔 던짐
+const cachedDistrictFloors = unstable_cache(
+  async (
+    sggCds: string[],
+    boundaryAreaM2: number,
+  ): Promise<DistrictFloor[]> => {
+    const supabase = createPublicClient()
+    return Promise.all(
+      sggCds.map(async (sggCd) => {
+        const [upTo, above] = await Promise.all(
+          (['upTo', 'above'] as const).map((side) =>
+            getFloorPrice(supabase, { sggCd, boundaryAreaM2, side }),
+          ),
+        )
+        if (!upTo.ok) throw new Error(`district_floor:${upTo.code}`)
+        if (!above.ok) throw new Error(`district_floor:${above.code}`)
+        return {
+          sggCd,
+          upToBoundary: upTo.priceManwon,
+          aboveBoundary: above.priceManwon,
+        }
+      }),
+    )
+  },
+  ['search-district-floors'],
+  { revalidate: FLOORS_REVALIDATE_SECONDS },
+)
+
+// 진행 중인 읽기를 요청끼리 나눠 씀
+//   - 캐시가 빈 순간에 요청이 몰리면 요청마다 구 수의 두 배만큼 조회가 나감
+let floorsInFlight: Promise<DistrictFloor[]> | null = null
+
+export async function loadDistrictFloors(
+  sggCds: string[],
+  policy: CostPolicy,
+): Promise<{ ok: true; floors: DistrictFloor[] } | { ok: false }> {
+  try {
+    floorsInFlight ??= cachedDistrictFloors(
+      sggCds,
+      policy.ruralSpecialTax.appliesAboveExclusiveAreaM2,
+    ).finally(() => {
+      floorsInFlight = null
+    })
+    return { ok: true, floors: await floorsInFlight }
+  } catch (error) {
+    console.error(
+      '구별 최저가 읽기 실패:',
+      error instanceof Error ? error.message : typeof error,
+    )
     return { ok: false }
   }
 }

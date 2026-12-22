@@ -3,7 +3,7 @@
 import { Check } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { config, journey } from '@/lib/config'
@@ -42,7 +42,7 @@ const { loan, cost } = config.regulation
 const { mortgageRate } = config.market
 const BUDGET_STEP = 5
 
-export function ResultView() {
+export function ResultView({ preview }: { preview: ReactNode }) {
   const router = useRouter()
   const { state } = useOnboardingDraft()
   const { outcome } = useBudgetOutcome()
@@ -126,6 +126,7 @@ export function ResultView() {
       ) : (
         <NoLoanSection request={request} result={result} />
       )}
+      {preview}
       <JourneySection
         direction={direction}
         bindingConstraint={result.bindingConstraint}
@@ -134,12 +135,21 @@ export function ResultView() {
         <CostSection priceManwon={result.maxPriceManwon} />
       ) : null}
       <AssumptionSection result={result} />
-      <Link
-        href={stepHref(BUDGET_STEP)}
-        className={buttonVariants({ variant: 'outline', size: 'lg' })}
-      >
-        자금 정보 다시 입력
-      </Link>
+      <div className="flex flex-col gap-3">
+        {result.maxPriceManwon > 0 ? (
+          <Link href="/search" className={buttonVariants({ size: 'lg' })}>
+            {result.loanManwon > 0
+              ? '이 예산으로 단지 보기'
+              : '보유 현금만으로 대출 없이 단지 탐색하러 가기'}
+          </Link>
+        ) : null}
+        <Link
+          href={stepHref(BUDGET_STEP)}
+          className={buttonVariants({ variant: 'outline', size: 'lg' })}
+        >
+          자금 정보 다시 입력
+        </Link>
+      </div>
     </>
   )
 }

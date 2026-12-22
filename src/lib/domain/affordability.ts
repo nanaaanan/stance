@@ -156,7 +156,7 @@ export function describeVerdict(verdict: Verdict): VerdictText {
       return {
         badge: '일부 가능',
         message:
-          '예산 범위에 일부 가능합니다. 층수와 향, 발코니 확장 유무에 따라 판단이 갈립니다',
+          '예산 범위에 일부 가능합니다. 층수와 향, 발코니 확장 유무에 따라 판단이 달라집니다',
       }
     case 'over': {
       const gap = formatManwon(verdict.gapManwon)
