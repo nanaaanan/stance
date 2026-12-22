@@ -46,6 +46,10 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # 출력을 모아 두지 않고 바로 내보냄
+          #   - 파이프로 나가는 stdout은 블록 단위로 모였다가 나감
+          #   - job이 강제 종료되면 모인 줄이 로그에 남지 않음
+          PYTHONUNBUFFERED: "1"
         run: python3 scripts/collect.py --recent-months 3
       # 수집이 돌았으면 성공, 실패 모두 표를 남김
       #   - tee: Summary 탭과 실행 로그 양쪽에서 확인

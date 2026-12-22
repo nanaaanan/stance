@@ -310,6 +310,102 @@ class TotalCountTest(unittest.TestCase):
                 self.assertEqual([call.args[3] for call in fetch.call_args_list], [1, 2])
 
 
+class ConnectFailStreakTest(unittest.TestCase):
+    OK = {
+        "total_count": 1, "fetched_rows": 1, "page_count": 1,
+        "inserted_count": 0, "updated_count": 0, "unchanged_count": 0,
+        "parsed_rows": 1, "merged_rows": 1, "rows": [],
+    }
+
+    def run_main(self, outcomes):
+        """구 4개의 매매와 전월세 8구간에 outcomes를 순서대로 돌려줌"""
+        argv = [
+            "collect.py", "--kind", "both", "--months", "202607",
+            "--districts", "11110,11140,11170,11200", "--dry-run",
+        ]
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", argv),
+            mock.patch.dict(os.environ, {"DATA_GO_KR_KEY": "test-key"}),
+            mock.patch.object(collect, "collect_one", side_effect=outcomes) as collect_one,
+            mock.patch.object(collect, "finish_run") as finish_run,
+            mock.patch.object(collect.time, "sleep"),
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+        ):
+            code = 0
+            try:
+                collect.main()
+            except SystemExit as error:
+                code = error.code
+        statuses = [call.args[1] for call in finish_run.call_args_list]
+        return collect_one.call_count, statuses, code, stdout.getvalue()
+
+    @staticmethod
+    def connect():
+        return collect.ConnectError("CONNECT", "3회 다시 시도했지만 실패: timed out")
+
+    def test_stops_after_streak_and_skips_the_rest(self):
+        calls, statuses, code, _ = self.run_main([self.connect() for _ in range(8)])
+
+        self.assertEqual(calls, collect.MAX_CONNECT_FAIL_STREAK)
+        self.assertEqual(statuses, ["error"] * collect.MAX_CONNECT_FAIL_STREAK)
+        self.assertIn("연달아", str(code))
+
+    def test_streak_continues_from_trade_into_rent(self):
+        outcomes = [self.OK, self.OK, self.connect(), self.connect(), self.connect(),
+                    self.OK, self.OK, self.OK]
+        calls, _, code, _ = self.run_main(outcomes)
+
+        self.assertEqual(calls, 5)
+        self.assertIn("연달아", str(code))
+
+    def test_success_between_failures_resets_the_streak(self):
+        outcomes = [self.connect(), self.connect(), self.OK,
+                    self.connect(), self.connect(), self.OK, self.OK, self.OK]
+        calls, statuses, code, _ = self.run_main(outcomes)
+
+        self.assertEqual(calls, 8)
+        self.assertEqual(statuses.count("error"), 4)
+        self.assertEqual(code, 1)
+
+    def test_result_code_error_resets_the_streak(self):
+        answered = collect.ApiError("04", "HTTP ROUTING ERROR")
+        outcomes = [self.connect(), self.connect(), answered,
+                    self.connect(), self.connect(), answered, answered, answered]
+        calls, _, code, _ = self.run_main(outcomes)
+
+        self.assertEqual(calls, 8)
+        self.assertEqual(code, 1)
+
+    def test_fetch_page_raises_connect_error_when_retries_run_out(self):
+        with (
+            mock.patch.object(collect, "fetch", side_effect=TimeoutError("timed out")) as fetch,
+            mock.patch.object(collect.time, "sleep"),
+            self.assertRaises(collect.ConnectError) as raised,
+        ):
+            collect._fetch_page("trade", "11110", "202607", 1, "test-key")
+
+        self.assertEqual(fetch.call_count, collect.MAX_RETRY)
+        self.assertEqual(raised.exception.code, "CONNECT")
+        self.assertNotIn("test-key", str(raised.exception))
+
+
+    def test_http_error_status_is_not_a_connect_error(self):
+        answered = collect.HTTPError("https://example.invalid/", 500, "Server Error", None, None)
+        with (
+            mock.patch.object(collect, "fetch", side_effect=answered) as fetch,
+            mock.patch.object(collect.time, "sleep"),
+            self.assertRaises(collect.ApiError) as raised,
+        ):
+            collect._fetch_page("trade", "11110", "202607", 1, "test-key")
+
+        self.assertEqual(fetch.call_count, collect.MAX_RETRY)
+        self.assertNotIsInstance(raised.exception, collect.ConnectError)
+        self.assertEqual(raised.exception.code, "500")
+        self.assertNotIn("example.invalid", str(raised.exception))
+
+
 class RunSummaryTest(unittest.TestCase):
     @staticmethod
     def run_row(status="ok", total=10, ins=0, upd=0, same=10, code=None):

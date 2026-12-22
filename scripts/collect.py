@@ -67,6 +67,11 @@ NUM_OF_ROWS  = 1000          # 지정하지 않으면 10건씩만 옴
 THROTTLE_SEC = 0.2           # 초당 30건까지 허용. 5건으로 여유를 둠
 MAX_RETRY    = 3
 TIMEOUT_SEC  = 30
+# 연결 실패가 이 수만큼 연달아 나면 남은 구간을 시도하지 않음
+#   - 서버에 닿지 않는 날은 첫 구간부터 전부 실패
+#   - 구간 하나가 TIMEOUT_SEC x MAX_RETRY를 다 써서 끝까지 돌면 job 제한시간에 걸림
+#   - 제한시간에 걸린 job은 취소로 끝나 실패 알림 스텝이 돌지 않음
+MAX_CONNECT_FAIL_STREAK = 3
 # 한 번에 보낼 행 수
 #   - 너무 크면 요청 본문이 커짐
 #   - 한 묶음이 실패했을 때 다시 보내야 할 양도 커짐
@@ -104,6 +109,13 @@ class FatalApiError(ApiError):
 
     예외 메시지 대신 클래스로 구분하는 이유
       - 메시지 글자를 보고 재시도 여부를 정하면, 문구를 고치는 순간 판단이 틀어짐
+    """
+
+
+class ConnectError(ApiError):
+    """서버에 닿지 못한 실패
+
+    응답을 받고 실패한 것과 구분해 연속 횟수를 셈
     """
 
 
@@ -802,7 +814,7 @@ def _fetch_page(kind: str, lawd_cd: str, deal_ym: str, page: int, key: str,
     다시 시도할 때마다 대기 시간을 두 배로 늘림 (0.2초, 0.4초, 0.8초)
     응답 코드 오류는 check_error 가 바로 예외를 내므로 이 재시도를 타지 않음
 
-    재시도를 다 쓰면 ApiError 로 바꿔서 던지는 이유
+    재시도를 다 쓰면 ApiError의 하위인 ConnectError로 바꿔서 던지는 이유
       - 통신 오류를 그대로 올리면 main 이 못 잡아 전체 실행이 멈춤
       - 그러면 collect_run 에 running 인 행이 그대로 남고 실패 목록에도 안 잡힘
       - 이 (구, 계약월) 하나만 실패로 두고 나머지는 계속 받게 함
@@ -833,7 +845,12 @@ def _fetch_page(kind: str, lawd_cd: str, deal_ym: str, page: int, key: str,
         if save_raw:
             _save_raw(kind, lawd_cd, deal_ym, page, body)
         return root
-    raise ApiError("", f"{MAX_RETRY}회 다시 시도했지만 실패: {last_err}") from last_err
+    # HTTPError는 URLError의 하위라 위 except에 같이 잡힘
+    #   - 상태 코드가 왔으면 서버에 닿은 것. 연결 실패로 세면 안 됨
+    if isinstance(last_err, HTTPError):
+        raise ApiError(str(last_err.code),
+                       f"{MAX_RETRY}회 다시 시도했지만 실패: HTTP {last_err.code}") from last_err
+    raise ConnectError("CONNECT", f"{MAX_RETRY}회 다시 시도했지만 실패: {last_err}") from last_err
 
 
 def collect_one(kind: str, lawd_cd: str, deal_ym: str, cfg: CollectConfig,
@@ -1135,6 +1152,8 @@ def main():
     failed = []
     printed_keys = set()
     idx = 0   # 건너뛴 것도 세야 [12/150] 같은 진행률이 끝까지 맞음
+    # 매매와 전월세가 같은 서버라 종류가 바뀌어도 이어서 셈
+    connect_fail_streak = 0
     try:
         for kind in kinds:
             skip = set()
@@ -1163,6 +1182,12 @@ def main():
                                    error_code=e.code, error_msg=str(e))
                         failed.append((kind, lawd_cd, deal_ym, str(e)))
                         print(f"  {progress}{kind:5s} {lawd_cd} {deal_ym}: 실패 {e}")
+                        # 결과 코드 오류는 서버가 응답한 것이라 연속 횟수를 끊음
+                        connect_fail_streak = connect_fail_streak + 1 if isinstance(e, ConnectError) else 0
+                        if connect_fail_streak >= MAX_CONNECT_FAIL_STREAK:
+                            raise FatalApiError(
+                                "CONNECT",
+                                f"연결 실패가 {connect_fail_streak}구간 연달아 발생. 남은 구간을 시도하지 않음") from e
                         continue
                     except SupabaseError as e:
                         finish_run(run_id, "error", cfg, kind=kind, lawd_cd=lawd_cd, deal_ym=deal_ym,
@@ -1172,8 +1197,10 @@ def main():
                             raise FatalApiError(str(e.status), "Supabase 인증/권한 오류") from e
                         failed.append((kind, lawd_cd, deal_ym, str(e)))
                         print(f"  {progress}{kind:5s} {lawd_cd} {deal_ym}: 실패 {e}")
+                        connect_fail_streak = 0
                         continue
 
+                    connect_fail_streak = 0
                     finish_run(run_id, "ok", cfg, kind=kind, lawd_cd=lawd_cd, deal_ym=deal_ym,
                                total_count=result["total_count"],
                                fetched_rows=result["fetched_rows"],
