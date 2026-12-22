@@ -80,8 +80,8 @@ class LoadComplexTest(unittest.TestCase):
     def test_reads_real_inputs_with_json_serializable_normalized_areas(self):
         crosswalk, areas = load_complex.load_inputs()
 
-        self.assertEqual(len(crosswalk), 7_420)
-        self.assertEqual(len(areas), 27_744)
+        self.assertEqual(len(crosswalk), 7_499)
+        self.assertEqual(len(areas), 28_786)
         self.assertEqual(areas[0]["payload"]["exclu_use_ar"], "59.0400")
         self.assertIsNone(crosswalk[0]["kapt_code"])
         self.assertEqual(areas[0]["payload"]["kapt_area"], "59.0400")
@@ -952,6 +952,20 @@ class RegistryTest(unittest.TestCase):
                 with self.assertRaises(load_complex.InputError):
                     load_complex.load_crosswalk(path)
 
+    def test_crosswalk_accepts_every_source_the_matcher_writes(self):
+        from scripts import matching
+        written = {"원문 일치", matching.REB_SOURCE_NAME, matching.REB_SOURCE_AREA,
+                   matching.REB_SOURCE_DISTRICT}
+        self.assertEqual(load_complex.REB_MATCH_SOURCES, written)
+        self.assertIn(matching.REB_FAIL_SIBLING, load_complex.KNOWN_REASONS["단지 명부"])
+        for source in sorted(written):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as directory:
+                path = pathlib.Path(directory) / "crosswalk.csv"
+                self.write_csv(path, load_complex.CROSSWALK_COLUMNS, [
+                    ("11110", "a", "단지", "", "", "", "", "11110100000001", source)])
+                self.assertEqual(load_complex.load_crosswalk(path)[0]["reb_complex_id"],
+                                 "11110100000001")
+
     def test_failure_header_and_unknown_layer_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "failures.csv"
@@ -1011,7 +1025,7 @@ class RegistryTest(unittest.TestCase):
         with patch.object(load_complex.collect, "_sb_config") as config, redirect_stdout(io.StringIO()) as output:
             load_complex.main(dry_run=True)
         config.assert_not_called()
-        self.assertIn("명부 공유(N:1)   번호 3 / 단지 6", output.getvalue())
+        self.assertIn("명부 공유(N:1)   번호 0 / 단지 0", output.getvalue())
 
     def test_registry_count_shortfall_stops_before_digest(self):
         with (

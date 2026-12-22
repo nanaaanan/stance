@@ -30,7 +30,10 @@ SELECT = ",".join([
     "id", "apt_seq", "apt_nm", "sgg_cd", "deal_ym",
     "road_nm", "road_nm_bonbun", "road_nm_bubun",
     "deal_date", "exclu_use_ar", "floor", "trade_count", "build_year",
+    "umd_nm", "jibun",
 ])
+RENT_SELECT = "id,apt_seq,exclu_use_ar"
+PRICE_AREA_PATH = ROOT / "data" / "price-area-seoul-apt.csv"
 PAGE_SIZE = 1000
 TIMEOUT_SEC = 60
 RETRY_WAITS_SEC = (2, 5)  # 읽기 요청 재시도 전 대기 초. 길이가 곧 재시도 횟수
@@ -98,13 +101,13 @@ def _error_code(exc) -> str:
         return ""
 
 
-def fetch_district(sgg_cd, url, api_key):
+def fetch_district(sgg_cd, url, api_key, table="trade", select=SELECT):
     """한 구의 전 기간 current 거래를 id 순으로 전부 조회."""
     # id는 유일한 정렬 키다. apt_seq 같은 비유일 키면 offset 페이지 경계가 흔들린다.
     # parse_float=Decimal은 numeric 면적을 float 근사값으로 바꾸지 않기 위해 필요하다.
     rows, offset = [], 0
     path = (
-        f"trade?select={SELECT}&sgg_cd=eq.{sgg_cd}&is_current=is.true"
+        f"{table}?select={select}&sgg_cd=eq.{sgg_cd}&is_current=is.true"
         f"&order=id&offset={offset}&limit={PAGE_SIZE}"
     )
     while True:
@@ -120,7 +123,7 @@ def fetch_district(sgg_cd, url, api_key):
             return rows
         offset += PAGE_SIZE
         path = (
-            f"trade?select={SELECT}&sgg_cd=eq.{sgg_cd}&is_current=is.true"
+            f"{table}?select={select}&sgg_cd=eq.{sgg_cd}&is_current=is.true"
             f"&order=id&offset={offset}&limit={PAGE_SIZE}"
         )
 
@@ -224,19 +227,57 @@ def write_csv(path, columns, rows):
         writer.writerows(rows)
 
 
-def add_reb_layer(crosswalk, failures, trade_rows, reb_index):
+def load_registry_areas(path=PRICE_AREA_PATH):
+    """명부 번호별 면적 집합."""
+    areas = collections.defaultdict(set)
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            areas[row["reb_complex_id"]].add(Decimal(row["exclu_use_ar"]))
+    return dict(areas)
+
+
+def complex_areas(trade_rows, rent_rows=()):
+    """단지별 거래 면적 집합. 매매와 전월세의 합집합."""
+    # 면적 표가 같은 합집합으로 만들어짐
+    #   - 매매 면적만 보면 포함 판정을 통과한 단지에 명부에 없는 전월세 면적이 남음
+    areas = collections.defaultdict(set)
+    for row in (*trade_rows, *rent_rows):
+        if row.get("exclu_use_ar") is not None:
+            areas[row["apt_seq"]].add(Decimal(str(row["exclu_use_ar"])))
+    return areas
+
+
+def add_reb_layer(crosswalk, failures, trade_rows, reb_index, registry_areas=None,
+                  rent_rows=()):
     """기존 대응표에 명부 판정과 층별 실패 행 추가."""
     grouped = collections.defaultdict(list)
     for row in trade_rows:
         grouped[row["apt_seq"]].append(row)
-    results = {}
-    output = []
-    layered_failures = [{**row, "fail_layer": "관리정보"} for row in failures]
+    areas = complex_areas(trade_rows, rent_rows)
+    # 이름으로 찾는 구의 범위는 매매와 전월세가 신고된 구 전체
+    #   - 한쪽 구만 보면 다른 구의 같은 이름 명부 행을 놓쳐 유일하다고 잘못 판단
+    rent_gu_names = collections.defaultdict(set)
+    for row in rent_rows:
+        if row.get("_district_name"):
+            rent_gu_names[row["apt_seq"]].add(row["_district_name"])
+    road_results = {}
+    complexes = {}
     for row in crosswalk:
         rows = grouped[row["apt_seq"]]
         gu_names = {str(item.get("_district_name") or "") for item in rows}
-        result = matching.match_reb_complex(reb_index, gu_names, rows, representative)
-        results[row["apt_seq"]] = result
+        road_results[row["apt_seq"]] = matching.match_reb_complex(
+            reb_index, gu_names, rows, representative)
+        complexes[row["apt_seq"]] = {
+            "name": row["apt_nm"],
+            "gu_names": gu_names | rent_gu_names[row["apt_seq"]],
+            "areas": areas[row["apt_seq"]],
+        }
+    results = matching.resolve_reb(road_results, complexes, reb_index.metadata,
+                                   registry_areas or {})
+    output = []
+    layered_failures = [{**row, "fail_layer": "관리정보"} for row in failures]
+    for row in crosswalk:
+        result = results[row["apt_seq"]]
         output.append({**row, **{name: result[name] for name in (
             "reb_complex_id", "reb_match_source")}})
         if result["fail_reason"]:
@@ -246,6 +287,51 @@ def add_reb_layer(crosswalk, failures, trade_rows, reb_index):
     layered_failures.sort(key=lambda row: (
         row["sgg_cd"], row["apt_seq"], FAILURE_LAYER_ORDER[row["fail_layer"]]))
     return output, layered_failures, results
+
+
+def lot_agreement(rows, lot_address):
+    """거래행의 법정동과 지번이 명부 지번 주소의 끝과 같은지."""
+    # 매칭 규칙에 쓰지 않는 값으로 하는 대조
+    #   - 규칙은 도로명, 이름, 면적만 봄
+    # 필지가 여럿인 단지는 거래행마다 지번이 달라 하나라도 같으면 일치
+    lots = {f"{str(row.get('umd_nm') or '').strip()} {str(row.get('jibun') or '').strip()}"
+            for row in rows
+            if str(row.get("umd_nm") or "").strip() and str(row.get("jibun") or "").strip()}
+    if not lots or not lot_address:
+        return "지번 없음"
+    return "일치" if any(lot_address.endswith(" " + lot) for lot in lots) else "불일치"
+
+
+def observe_lots(crosswalk, trade_rows, reb_index):
+    """매칭 출처별 지번 대조 건수와 불일치 목록."""
+    grouped = collections.defaultdict(list)
+    for row in trade_rows:
+        grouped[row["apt_seq"]].append(row)
+    counts = collections.defaultdict(collections.Counter)
+    mismatches = []
+    for row in crosswalk:
+        if not row["reb_complex_id"]:
+            continue
+        metadata = reb_index.metadata[row["reb_complex_id"]]
+        verdict = lot_agreement(grouped[row["apt_seq"]], metadata.get("lot_address", ""))
+        counts[row["reb_match_source"]][verdict] += 1
+        if verdict == "불일치" and row["reb_match_source"] != "원문 일치":
+            mismatches.append((row["reb_match_source"], row["apt_seq"], row["apt_nm"],
+                               metadata["name"]))
+    return counts, sorted(mismatches)
+
+
+def lot_report_lines(counts, mismatches):
+    lines = []
+    for source in sorted(counts):
+        found = counts[source]
+        lines.append(f"지번 대조 [{source}] (분모={sum(found.values())}): "
+                     f"일치={found['일치']}, 불일치={found['불일치']}, "
+                     f"지번 없음={found['지번 없음']}")
+    lines.append(f"새 단계의 지번 불일치 전체 ({len(mismatches)}건):")
+    lines.extend(f"  {source} | {apt_seq} | {name} | {reb_name}"
+                 for source, apt_seq, name, reb_name in mismatches)
+    return lines
 
 
 class OtherRebIndex(matching.RebIndex):
@@ -405,9 +491,16 @@ def main():
     indexes = {variants: matching.KaptIndex.from_rows(source_rows, variants)
                for variants in variant_sets.values()}
     crosswalk, failures = build_rows(trade_rows, indexes, active_variants)
-    crosswalk, failures, reb_results = add_reb_layer(crosswalk, failures, trade_rows, reb_index)
+    rent_rows = []
+    for sgg_cd, district_name in districts:
+        rent_rows.extend(
+            {**row, "_district_name": district_name}
+            for row in fetch_district(sgg_cd, url, api_key, "rent", RENT_SELECT))
+    crosswalk, failures, reb_results = add_reb_layer(
+        crosswalk, failures, trade_rows, reb_index, load_registry_areas(), rent_rows)
     stats = observe_reb(crosswalk, reb_results, trade_rows, reb_index, other_index)
     report_lines = reb_report_lines(stats, reb_index)
+    report_lines.extend(lot_report_lines(*observe_lots(crosswalk, trade_rows, reb_index)))
     write_csv(OUT_CROSSWALK, CROSSWALK_COLUMNS, crosswalk)
     write_csv(OUT_FAILURES, FAILURE_COLUMNS, failures)
 

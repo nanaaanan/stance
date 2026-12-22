@@ -5,6 +5,7 @@ from contextlib import redirect_stdout
 import pathlib
 import tempfile
 import unittest
+from decimal import Decimal
 from unittest import mock
 
 from scripts import matching
@@ -328,6 +329,170 @@ class RebMatchingTest(unittest.TestCase):
                 path.write_bytes(content)
                 with self.assertRaises(SystemExit):
                     matching.RebIndex(path, hashlib.sha256(content).hexdigest())
+
+
+class ResolveRebTest(unittest.TestCase):
+    """도로명 판정 뒤의 이름, 면적 단계."""
+
+    METADATA = {
+        "A1": {"gu": "종로구", "name": "한빛1단지"},
+        "A2": {"gu": "종로구", "name": "한빛2단지"},
+        "B1": {"gu": "종로구", "name": "새솔"},
+        "C1": {"gu": "중구", "name": "새솔"},
+    }
+    AREAS = {
+        "A1": {Decimal("59.9"), Decimal("84.9")},
+        "A2": {Decimal("114.5")},
+        "B1": {Decimal("84.9")},
+        "C1": {Decimal("84.9")},
+    }
+
+    def road(self, *candidates, matched=None):
+        reason = ("" if matched else "후보 2개 이상(모호)" if len(candidates) > 1
+                  else "후보 없음")
+        return {"reb_complex_id": matched or "",
+                "reb_match_source": "원문 일치" if matched else "",
+                "candidates": frozenset(candidates), "fail_reason": reason}
+
+    def apt(self, name, *areas, gu=("종로구",)):
+        return {"name": name, "gu_names": set(gu),
+                "areas": {Decimal(area) for area in areas}}
+
+    def resolve(self, results, complexes, metadata=None, areas=None):
+        return matching.resolve_reb(results, complexes, metadata or self.METADATA,
+                                    self.AREAS if areas is None else areas)
+
+    def test_areas_contained_uses_inclusive_limit(self):
+        known = {Decimal("84.9")}
+        self.assertTrue(matching.areas_contained({Decimal("85.4")}, known))
+        self.assertFalse(matching.areas_contained({Decimal("85.41")}, known))
+        self.assertTrue(matching.areas_contained({Decimal("84.4")}, known))
+        self.assertFalse(matching.areas_contained({Decimal("84.39")}, known))
+        self.assertFalse(matching.areas_contained(
+            {Decimal("84.9"), Decimal("59")}, known))
+        self.assertFalse(matching.areas_contained(set(), known))
+        self.assertFalse(matching.areas_contained(known, set()))
+
+    def test_unique_name_among_road_candidates(self):
+        out = self.resolve({"x": self.road("A1", "A2")},
+                           {"x": self.apt(" 한빛2단지 ", "59.9")})
+        self.assertEqual(out["x"]["reb_complex_id"], "A2")
+        self.assertEqual(out["x"]["reb_match_source"], matching.REB_SOURCE_NAME)
+        self.assertEqual(out["x"]["fail_reason"], "")
+
+    def test_name_matching_two_candidates_stays_ambiguous(self):
+        metadata = {**self.METADATA, "A2": {"gu": "종로구", "name": "한빛1단지"}}
+        out = self.resolve({"x": self.road("A1", "A2")},
+                           {"x": self.apt("한빛1단지", "114.5")}, metadata)
+        self.assertEqual(out["x"]["reb_complex_id"], "")
+        self.assertEqual(out["x"]["fail_reason"], "후보 2개 이상(모호)")
+
+    def test_area_decides_only_when_no_name_matches(self):
+        out = self.resolve({"x": self.road("A1", "A2")},
+                           {"x": self.apt("옛이름", "114.5")})
+        self.assertEqual(out["x"]["reb_complex_id"], "A2")
+        self.assertEqual(out["x"]["reb_match_source"], matching.REB_SOURCE_AREA)
+
+    def test_area_fitting_two_or_zero_candidates_stays_ambiguous(self):
+        both = {**self.AREAS, "A2": {Decimal("59.9")}}
+        for areas, traded in ((both, "59.9"), (self.AREAS, "40")):
+            with self.subTest(traded=traded):
+                out = self.resolve({"x": self.road("A1", "A2")},
+                                   {"x": self.apt("옛이름", traded)}, areas=areas)
+                self.assertEqual(out["x"]["reb_complex_id"], "")
+                self.assertEqual(out["x"]["fail_reason"], "후보 2개 이상(모호)")
+
+    def test_empty_name_never_matches_by_name(self):
+        metadata = {**self.METADATA, "A1": {"gu": "종로구", "name": ""}}
+        out = self.resolve({"x": self.road("A1", "A2")},
+                           {"x": self.apt("", "40")}, metadata)
+        self.assertEqual(out["x"]["reb_complex_id"], "")
+
+    def test_shared_row_keeps_only_the_named_complex(self):
+        out = self.resolve(
+            {"own": self.road("A1", matched="A1"), "other": self.road("A1", matched="A1")},
+            {"own": self.apt("한빛1단지", "59.9"), "other": self.apt("다른이름", "59.9")})
+        self.assertEqual(out["own"]["reb_complex_id"], "A1")
+        self.assertEqual(out["other"]["reb_complex_id"], "")
+        self.assertEqual(out["other"]["reb_match_source"], "")
+        self.assertEqual(out["other"]["fail_reason"], matching.REB_FAIL_SIBLING)
+
+    def test_shared_row_untouched_without_exactly_one_named(self):
+        for names in (("다른1", "다른2"), ("한빛1단지", "한빛1단지")):
+            with self.subTest(names=names):
+                out = self.resolve(
+                    {"a": self.road("A1", matched="A1"), "b": self.road("A1", matched="A1")},
+                    {"a": self.apt(names[0], "59.9"), "b": self.apt(names[1], "59.9")})
+                self.assertEqual(out["a"]["reb_complex_id"], "A1")
+                self.assertEqual(out["b"]["reb_complex_id"], "A1")
+
+    def test_detached_complex_can_reattach_by_district_name(self):
+        out = self.resolve(
+            {"own": self.road("A1", matched="A1"), "other": self.road("A1", matched="A1")},
+            {"own": self.apt("한빛1단지", "59.9"), "other": self.apt("한빛2단지", "114.5")})
+        self.assertEqual(out["other"]["reb_complex_id"], "A2")
+        self.assertEqual(out["other"]["reb_match_source"], matching.REB_SOURCE_DISTRICT)
+
+    def test_district_name_needs_area_and_unused_row(self):
+        cases = (
+            ("면적 포함", self.apt("새솔", "84.9"), {}, "B1"),
+            ("면적 밖", self.apt("새솔", "84.9", "59"), {}, ""),
+            ("거래 면적 없음", self.apt("새솔"), {}, ""),
+            ("다른 구", self.apt("새솔", "84.9", gu=("용산구",)), {}, ""),
+            ("이미 쓰는 행", self.apt("새솔", "84.9"),
+             {"owner": self.road("B1", matched="B1")}, ""),
+        )
+        for label, complex_row, extra, expected in cases:
+            with self.subTest(label):
+                results = {"x": self.road(), **extra}
+                complexes = {"x": complex_row,
+                             **{key: self.apt("새솔", "84.9") for key in extra}}
+                out = self.resolve(results, complexes)
+                self.assertEqual(out["x"]["reb_complex_id"], expected)
+                if not expected:
+                    self.assertEqual(out["x"]["fail_reason"], "후보 없음")
+
+    def test_district_name_in_two_districts_is_not_unique(self):
+        out = self.resolve({"x": self.road()},
+                           {"x": self.apt("새솔", "84.9", gu=("종로구", "중구"))})
+        self.assertEqual(out["x"]["reb_complex_id"], "")
+
+    def test_two_claimants_for_one_row_both_stay_unmatched(self):
+        out = self.resolve({"x": self.road(), "y": self.road()},
+                           {"x": self.apt("새솔", "84.9"), "y": self.apt("새솔", "84.9")})
+        self.assertEqual(out["x"]["reb_complex_id"], "")
+        self.assertEqual(out["y"]["reb_complex_id"], "")
+
+    def test_key_failure_is_never_resolved(self):
+        result = {**self.road(), "fail_reason": "도로명 키 생성 불가"}
+        out = self.resolve({"x": result}, {"x": self.apt("새솔", "84.9")})
+        self.assertEqual(out["x"]["reb_complex_id"], "")
+        self.assertEqual(out["x"]["fail_reason"], "도로명 키 생성 불가")
+
+    def test_result_does_not_depend_on_order_and_input_is_untouched(self):
+        results = {
+            "amb": self.road("A1", "A2"),
+            "own": self.road("B1", matched="B1"),
+            "other": self.road("B1", matched="B1"),
+            "none1": self.road(),
+            "none2": self.road(),
+        }
+        complexes = {
+            "amb": self.apt("한빛1단지", "59.9"),
+            "own": self.apt("새솔", "84.9"),
+            "other": self.apt("한빛2단지", "114.5"),
+            "none1": self.apt("없는이름", "84.9"),
+            "none2": self.apt("한빛2단지", "114.5"),
+        }
+        before = {key: dict(value) for key, value in results.items()}
+        forward = self.resolve(results, complexes)
+        backward = self.resolve(dict(reversed(list(results.items()))), complexes)
+        self.assertEqual(forward, backward)
+        self.assertEqual(results, before)
+        # other와 none2가 같은 행 A2를 노려 둘 다 남음
+        self.assertEqual(forward["other"]["fail_reason"], matching.REB_FAIL_SIBLING)
+        self.assertEqual(forward["none2"]["fail_reason"], "후보 없음")
+        self.assertEqual(forward["amb"]["reb_complex_id"], "A1")
 
 
 if __name__ == "__main__":

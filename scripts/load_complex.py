@@ -39,7 +39,17 @@ INTEGER_MAX = 2_147_483_647  # households 칸 integer(int4) 상한. 넘는 값�
 FAILURE_COLUMNS = ("sgg_cd", "apt_seq", "apt_nm", "road_key", "fail_reason", "fail_layer")
 KNOWN_REASONS = {
     "관리정보": {"K-apt 마스터에 없음", "후보 2개 이상(모호)", "도로명 키 생성 불가"},
-    "단지 명부": {"후보 없음", "후보 2개 이상(모호)", "도로명 키 생성 불가"},
+    "단지 명부": {
+        "후보 없음", "후보 2개 이상(모호)", "도로명 키 생성 불가",
+        "명부 행이 다른 단지와 이름 일치",
+    },
+}
+# crosswalk.py가 쓰는 값과 같아야 함
+REB_MATCH_SOURCES = {
+    "원문 일치",
+    "같은 주소 후보 중 이름 일치",
+    "같은 주소 후보 중 면적 포함",
+    "같은 구 이름 일치와 면적 포함",
 }
 AREA_SCALE = Decimal("0.0001")  # complex_area 면적 칸은 numeric(9,4)
 AREA_TEXT_FORMAT = f".{-AREA_SCALE.as_tuple().exponent}f"  # numeric(9,4) 고정 스케일로 DB ::text와 같은 형식
@@ -219,7 +229,7 @@ def load_crosswalk(path: pathlib.Path = CROSSWALK_PATH) -> list[ComplexRow]:
         reb_source = _optional_text(source["reb_match_source"], "reb_match_source", line)
         if (reb_id is None) != (reb_source is None):
             raise InputError(f"{line}행: reb_complex_id와 reb_match_source는 함께 있어야 합니다")
-        if reb_source is not None and reb_source != "원문 일치":
+        if reb_source is not None and reb_source not in REB_MATCH_SOURCES:
             raise InputError(f"{line}행: 모르는 reb_match_source: {reb_source!r}")
         if reb_id is not None and re.fullmatch(r"[0-9]{14}", reb_id) is None:
             raise InputError(f"{line}행: 명부 번호는 14자리 숫자여야 합니다")
