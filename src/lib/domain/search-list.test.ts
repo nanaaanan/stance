@@ -217,10 +217,10 @@ describe('목록 주소', () => {
     ).toBe('/search?sgg=11680')
     expect(
       listHref(
-        { sggCd: null, areaBand: 'over85' },
+        { sggCd: null, areaBand: 'over102' },
         { showOver: false, page: 1 },
       ),
-    ).toBe('/search?area=over85')
+    ).toBe('/search?area=over102')
   })
 })
 

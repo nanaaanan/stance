@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { BudgetSummary } from '@/components/search/budget-summary'
 import { GroupList } from '@/components/search/group-list'
+import { SearchFilter } from '@/components/search/search-filter'
 import { ViewpointBanner } from '@/components/search/viewpoint-banner'
 import { config, districts } from '@/lib/config'
 import { readBudget, type ReadBudgetResult } from '@/lib/data/budget'
@@ -98,33 +99,40 @@ export default async function SearchPage({
       <h1 className="text-2xl font-bold">검색</h1>
       <ViewpointBanner />
       <BudgetSummary result={budget} />
-      <section aria-labelledby="search-list" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="search-list" className="text-lg font-semibold">
-            단지와 평형
-          </h2>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {asOfDate
-              ? `데이터 기준 ${asOfDate}`
-              : '데이터 기준일을 확인하지 못했습니다'}
-          </p>
-        </div>
-        {list.ok ? (
-          <GroupList
-            list={list.list}
-            filters={filters}
-            params={{ ...params, page: list.list.page }}
-            districts={districts}
-            budgetState={
-              !budget.ok ? 'failed' : budgetManwon === null ? 'unset' : 'set'
-            }
-          />
-        ) : (
-          <p className="text-sm">
-            목록을 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
-          </p>
-        )}
-      </section>
+      <div className="flex flex-col gap-4 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8">
+        <SearchFilter
+          districts={districts}
+          filters={filters}
+          showOver={params.showOver}
+        />
+        <section aria-labelledby="search-list" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="search-list" className="text-lg font-semibold">
+              단지와 평형
+            </h2>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {asOfDate
+                ? `데이터 기준 ${asOfDate}`
+                : '데이터 기준일을 확인하지 못했습니다'}
+            </p>
+          </div>
+          {list.ok ? (
+            <GroupList
+              list={list.list}
+              filters={filters}
+              params={{ ...params, page: list.list.page }}
+              districts={districts}
+              budgetState={
+                !budget.ok ? 'failed' : budgetManwon === null ? 'unset' : 'set'
+              }
+            />
+          ) : (
+            <p className="text-sm">
+              목록을 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
+            </p>
+          )}
+        </section>
+      </div>
     </div>
   )
 }

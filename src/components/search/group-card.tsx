@@ -5,7 +5,7 @@ import type { ListCard } from '@/lib/data/search-list'
 import { describeVerdict, type Verdict } from '@/lib/domain/affordability'
 import { formatManwon } from '@/lib/domain/budget-input'
 import { listHref, thinSampleMessage } from '@/lib/domain/search-list'
-import type { AreaBand } from '@/lib/domain/search-query'
+import { BAND_NAMES } from './band-names'
 import { cn } from '@/lib/utils'
 
 // 채워진 배지는 일부 가능 하나
@@ -36,12 +36,6 @@ function FactBadge({ children }: { children: string }) {
       {children}
     </span>
   )
-}
-
-const BAND_NAMES: Record<AreaBand, string> = {
-  upTo60: '전용 60㎡ 이하',
-  upTo85: '전용 60㎡ 초과 85㎡ 이하',
-  over85: '전용 85㎡ 초과',
 }
 
 function priceRange(min: number, max: number): string {

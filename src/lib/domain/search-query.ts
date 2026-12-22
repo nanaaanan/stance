@@ -2,12 +2,13 @@
 //   - search_group_view의 한 행은 단지의 표시그룹 하나
 //   - 조건과 정렬을 값으로 만들고 요청에 붙이는 일은 lib/data가 맡음
 
-export const AREA_BANDS = ['upTo60', 'upTo85', 'over85'] as const
+export const AREA_BANDS = ['upTo60', 'upTo85', 'upTo102', 'over102'] as const
 export type AreaBand = (typeof AREA_BANDS)[number]
 
 // 전용면적 구간의 경계(㎡)
 const BAND_SMALL_MAX = 60
 const BAND_MID_MAX = 85
+const BAND_LARGE_MAX = 102
 
 export type SearchFilters = {
   sggCd: string | null
@@ -157,8 +158,13 @@ export function filterConditions(filters: SearchFilters): Condition[] {
       { op: 'gt', column: 'max_area', value: BAND_SMALL_MAX },
       { op: 'lte', column: 'min_area', value: BAND_MID_MAX },
     )
-  } else if (filters.areaBand === 'over85') {
-    conditions.push({ op: 'gt', column: 'max_area', value: BAND_MID_MAX })
+  } else if (filters.areaBand === 'upTo102') {
+    conditions.push(
+      { op: 'gt', column: 'max_area', value: BAND_MID_MAX },
+      { op: 'lte', column: 'min_area', value: BAND_LARGE_MAX },
+    )
+  } else if (filters.areaBand === 'over102') {
+    conditions.push({ op: 'gt', column: 'max_area', value: BAND_LARGE_MAX })
   }
   return conditions
 }
@@ -173,7 +179,8 @@ export function bandOfArea(minAreaM2: number | null): AreaBand | null {
   }
   if (minAreaM2 <= BAND_SMALL_MAX) return 'upTo60'
   if (minAreaM2 <= BAND_MID_MAX) return 'upTo85'
-  return 'over85'
+  if (minAreaM2 <= BAND_LARGE_MAX) return 'upTo102'
+  return 'over102'
 }
 
 // 마지막 두 키를 빼지 말 것
@@ -229,6 +236,10 @@ export function parseSearchFilters(
       : null
   const areaBand = AREA_BANDS.find((band) => band === raw.area) ?? null
   return { sggCd, areaBand }
+}
+
+export function sameFilters(a: SearchFilters, b: SearchFilters): boolean {
+  return a.sggCd === b.sggCd && a.areaBand === b.areaBand
 }
 
 export type StatsFreshness = 'current' | 'stale' | 'not_computed'

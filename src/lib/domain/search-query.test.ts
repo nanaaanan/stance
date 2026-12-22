@@ -6,9 +6,11 @@ import {
   MAX_PAGE_SIZE,
   pageRange,
   parseSearchFilters,
+  sameFilters,
   sectionConditions,
   sectionOrder,
   statsFreshness,
+  type AreaBand,
   type Condition,
   type PriceCeilings,
   type SectionRequest,
@@ -266,9 +268,11 @@ describe('filterConditions', () => {
     row({ min_area: 85, max_area: 85 }),
     row({ min_area: 84.9, max_area: 85.3 }),
     row({ min_area: 114, max_area: 114 }),
+    row({ min_area: 102, max_area: 102 }),
+    row({ min_area: 101.8, max_area: 102.3 }),
     row({ min_area: null, max_area: null }),
   ]
-  const pick = (areaBand: 'upTo60' | 'upTo85' | 'over85') =>
+  const pick = (areaBand: AreaBand) =>
     groups.map((g) => matches(g, filterConditions({ sggCd: null, areaBand })))
 
   it('면적 구간은 그룹의 면적 범위와 겹치는 행을 통과', () => {
@@ -276,6 +280,8 @@ describe('filterConditions', () => {
       true,
       true,
       true,
+      false,
+      false,
       false,
       false,
       false,
@@ -291,14 +297,30 @@ describe('filterConditions', () => {
       true,
       false,
       false,
+      false,
+      false,
     ])
-    expect(pick('over85')).toEqual([
+    expect(pick('upTo102')).toEqual([
       false,
       false,
       false,
       false,
       false,
       true,
+      false,
+      true,
+      true,
+      false,
+    ])
+    expect(pick('over102')).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
       true,
       false,
     ])
@@ -458,14 +480,35 @@ describe('statsFreshness', () => {
   })
 })
 
+describe('sameFilters', () => {
+  const base = { sggCd: '11680', areaBand: 'upTo85' } as const
+
+  it('구와 면적 구간이 모두 같으면 같은 필터', () => {
+    expect(sameFilters(base, { ...base })).toBe(true)
+    expect(
+      sameFilters(
+        { sggCd: null, areaBand: null },
+        { sggCd: null, areaBand: null },
+      ),
+    ).toBe(true)
+  })
+
+  it('하나라도 다르면 다른 필터', () => {
+    expect(sameFilters(base, { ...base, sggCd: '11650' })).toBe(false)
+    expect(sameFilters(base, { ...base, areaBand: null })).toBe(false)
+  })
+})
+
 describe('그룹의 면적 구간', () => {
   it.each([
     [59.9, 'upTo60'],
     [60, 'upTo60'],
     [60.01, 'upTo85'],
     [85, 'upTo85'],
-    [85.01, 'over85'],
-    [114.5, 'over85'],
+    [85.01, 'upTo102'],
+    [102, 'upTo102'],
+    [102.01, 'over102'],
+    [114.5, 'over102'],
   ])('%s㎡ -> %s', (area, band) => {
     expect(bandOfArea(area)).toBe(band)
   })
@@ -483,6 +526,8 @@ describe('그룹의 면적 구간', () => {
       [84.9, 85.3],
       [30, 120],
       [90, 90],
+      [101.8, 102.3],
+      [130, 130],
     ]) {
       const band = bandOfArea(min)
       const conditions = filterConditions({ sggCd: null, areaBand: band })
