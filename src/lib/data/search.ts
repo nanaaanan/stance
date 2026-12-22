@@ -5,6 +5,7 @@ import {
   pageRange,
   sectionConditions,
   sectionOrder,
+  type Condition,
   type SearchFilters,
   type SectionRequest,
 } from '@/lib/domain/search-query'
@@ -42,6 +43,29 @@ export type SearchGroupsResult =
 const COLUMNS =
   'apt_seq,apt_nm,sgg_cd,group_id,group_label,min_area,max_area,valid_count,min_price,max_price,last_valid_ym,excluded_direct,ungrouped_valid_count,window_end_ym' as const
 
+type ViewFilter<T> = {
+  or(expression: string): T
+  eq(column: string, value: string | number): T
+  gt(column: string, value: string | number): T
+  lte(column: string, value: string | number): T
+}
+
+function withConditions<T extends ViewFilter<T>>(
+  start: T,
+  conditions: Condition[],
+): T {
+  let builder = start
+  for (const condition of conditions) {
+    if (condition.op === 'or') builder = builder.or(condition.expression)
+    else if (condition.op === 'eq') {
+      builder = builder.eq(condition.column, condition.value)
+    } else if (condition.op === 'gt') {
+      builder = builder.gt(condition.column, condition.value)
+    } else builder = builder.lte(condition.column, condition.value)
+  }
+  return builder
+}
+
 // 묶음 하나의 한 쪽과 그 묶음의 전체 건수
 //   - 공개 데이터라 로그인 여부와 무관하게 같은 결과
 //   - 상한은 앱이 계산한 정수
@@ -60,18 +84,10 @@ export async function searchGroups(
   const range = pageRange(query)
   if (range === null) return { ok: false, code: 'bad_page' }
 
-  let builder = supabase
-    .from('search_group_view')
-    .select(COLUMNS, { count: 'exact' })
-
-  for (const condition of [...conditions, ...filterConditions(query.filters)]) {
-    if (condition.op === 'or') builder = builder.or(condition.expression)
-    else if (condition.op === 'eq') {
-      builder = builder.eq(condition.column, condition.value)
-    } else if (condition.op === 'gt') {
-      builder = builder.gt(condition.column, condition.value)
-    } else builder = builder.lte(condition.column, condition.value)
-  }
+  let builder = withConditions(
+    supabase.from('search_group_view').select(COLUMNS, { count: 'exact' }),
+    [...conditions, ...filterConditions(query.filters)],
+  )
   for (const key of sectionOrder(query.request.section)) {
     builder = builder.order(key.column, {
       ascending: key.ascending,
@@ -109,6 +125,29 @@ export async function searchGroups(
     })
   }
   return { ok: true, rows, total: count }
+}
+
+export type CountGroupsResult =
+  { ok: true; total: number } | { ok: false; code: string }
+
+// 묶음의 건수만
+//   - 행을 받지 않는 요청
+export async function countGroups(
+  supabase: SupabaseClient<Database>,
+  query: { request: SectionRequest; filters: SearchFilters },
+): Promise<CountGroupsResult> {
+  const conditions = sectionConditions(query.request)
+  if (conditions === null) return { ok: false, code: 'bad_ceilings' }
+
+  const { count, error } = await withConditions(
+    supabase
+      .from('search_group_view')
+      .select('apt_seq', { count: 'exact', head: true }),
+    [...conditions, ...filterConditions(query.filters)],
+  )
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  if (count === null) return { ok: false, code: 'no_count' }
+  return { ok: true, total: count }
 }
 
 export type DataAsOfResult =

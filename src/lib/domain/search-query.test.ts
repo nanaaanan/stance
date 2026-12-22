@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bandOfArea,
   filterConditions,
   isValidCeilings,
   MAX_PAGE_SIZE,
@@ -454,5 +455,46 @@ describe('statsFreshness', () => {
     expect(statsFreshness('202612', new Date('2027-01-05T00:00:00Z'))).toBe(
       'current',
     )
+  })
+})
+
+describe('그룹의 면적 구간', () => {
+  it.each([
+    [59.9, 'upTo60'],
+    [60, 'upTo60'],
+    [60.01, 'upTo85'],
+    [85, 'upTo85'],
+    [85.01, 'over85'],
+    [114.5, 'over85'],
+  ])('%s㎡ -> %s', (area, band) => {
+    expect(bandOfArea(area)).toBe(band)
+  })
+
+  it.each([null, 0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    '면적이 %s이면 구간이 없다',
+    (area) => {
+      expect(bandOfArea(area)).toBeNull()
+    },
+  )
+
+  it('구간으로 조회하면 그룹 자신이 조건을 통과한다', () => {
+    for (const [min, max] of [
+      [59, 61],
+      [84.9, 85.3],
+      [30, 120],
+      [90, 90],
+    ]) {
+      const band = bandOfArea(min)
+      const conditions = filterConditions({ sggCd: null, areaBand: band })
+      for (const condition of conditions) {
+        if (condition.op === 'or' || condition.op === 'eq') continue
+        const value = condition.column === 'min_area' ? min : max
+        expect(
+          condition.op === 'gt'
+            ? value > Number(condition.value)
+            : value <= Number(condition.value),
+        ).toBe(true)
+      }
+    }
   })
 })
