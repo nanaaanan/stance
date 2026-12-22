@@ -163,6 +163,19 @@ export function filterConditions(filters: SearchFilters): Condition[] {
   return conditions
 }
 
+// 그룹이 속한 면적 구간
+//   - 가장 작은 면적으로 정함
+//   - 면적 구간 조건은 범위가 겹치면 통과
+//     - 이 구간으로 조회하면 그룹 자신이 반드시 포함됨
+export function bandOfArea(minAreaM2: number | null): AreaBand | null {
+  if (minAreaM2 === null || !Number.isFinite(minAreaM2) || minAreaM2 <= 0) {
+    return null
+  }
+  if (minAreaM2 <= BAND_SMALL_MAX) return 'upTo60'
+  if (minAreaM2 <= BAND_MID_MAX) return 'upTo85'
+  return 'over85'
+}
+
 // 마지막 두 키를 빼지 말 것
 //   - 앞의 키만으로는 같은 값이 많아 쪽을 넘길 때 행이 겹치거나 빠짐
 const TIE_BREAK: SortKey[] = [

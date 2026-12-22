@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import assumptionsJson from '../../config/assumptions.json'
+import districtsJson from '../../config/districts.json'
 import journeyJson from '../../config/journey.json'
 import marketJson from '../../config/market.json'
 import regulationJson from '../../config/regulation.json'
@@ -381,3 +382,28 @@ export function loadJourney(raw: unknown): Journey {
 }
 
 export const journey = loadJourney(journeyJson)
+
+// 수집 스크립트와 같은 파일을 읽음
+//   - 구 목록을 코드에 따로 적으면 수집 대상과 화면의 구가 어긋남
+const districtsSchema = z.object({
+  districts: z
+    .array(
+      z.object({
+        code: z.string().regex(/^\d{5}$/),
+        name: z.string().min(1),
+      }),
+    )
+    .min(1)
+    .refine(
+      (list) => new Set(list.map((d) => d.code)).size === list.length,
+      '구 코드가 겹침',
+    ),
+})
+
+export type District = z.infer<typeof districtsSchema>['districts'][number]
+
+export function loadDistricts(raw: unknown): District[] {
+  return parseFile('districts.json', districtsSchema, raw).districts
+}
+
+export const districts = loadDistricts(districtsJson)

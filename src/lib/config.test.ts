@@ -2,8 +2,16 @@ import { describe, expect, it } from 'vitest'
 import assumptionsJson from '../../config/assumptions.json'
 import marketJson from '../../config/market.json'
 import regulationJson from '../../config/regulation.json'
+import districtsJson from '../../config/districts.json'
 import journeyJson from '../../config/journey.json'
-import { config, journey, loadConfig, loadJourney } from './config'
+import {
+  config,
+  districts,
+  journey,
+  loadConfig,
+  loadDistricts,
+  loadJourney,
+} from './config'
 
 // 실제 파일을 복사해 한 곳만 바꾼 뒤 읽어 봄
 function load(
@@ -333,5 +341,29 @@ describe('여정 설정 파일', () => {
         Object.assign(raw.steps[0], { penalty: 500 })
       }),
     ).toThrow('journey.json')
+  })
+})
+
+describe('구 목록 파일', () => {
+  it('실제 파일이 검증을 통과하고 코드는 다섯 자리다', () => {
+    expect(districts.length).toBe(districtsJson.districts.length)
+    expect(districts[0]).toEqual({ code: '11110', name: '종로구' })
+  })
+
+  it.each([
+    ['코드가 네 자리', [{ code: '1111', name: '종로구' }]],
+    ['이름이 비어 있음', [{ code: '11110', name: '' }]],
+    ['목록이 비어 있음', []],
+    [
+      '코드가 겹침',
+      [
+        { code: '11110', name: '종로구' },
+        { code: '11110', name: '중구' },
+      ],
+    ],
+  ])('%s이면 거절한다', (_, list) => {
+    expect(() => loadDistricts({ districts: list })).toThrow(
+      'config/districts.json 검증 실패',
+    )
   })
 })
