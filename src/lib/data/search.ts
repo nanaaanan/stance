@@ -150,6 +150,33 @@ export async function countGroups(
   return { ok: true, total: count }
 }
 
+export type FloorPriceResult =
+  { ok: true; priceManwon: number | null } | { ok: false; code: string }
+
+// 한 구에서 유효 거래가 있는 그룹의 최저가
+//   - side는 그룹의 가장 넓은 면적이 경계를 넘는지
+//   - 조건에 맞는 그룹이 없으면 null
+export async function getFloorPrice(
+  supabase: SupabaseClient<Database>,
+  query: { sggCd: string; boundaryAreaM2: number; side: 'upTo' | 'above' },
+): Promise<FloorPriceResult> {
+  const base = supabase
+    .from('search_group_view')
+    .select('min_price')
+    .eq('sgg_cd', query.sggCd)
+    .gt('valid_count', 0)
+  const sided =
+    query.side === 'upTo'
+      ? base.lte('max_area', query.boundaryAreaM2)
+      : base.gt('max_area', query.boundaryAreaM2)
+  const { data, error } = await sided
+    .order('min_price', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  return { ok: true, priceManwon: data?.min_price ?? null }
+}
+
 export type DataAsOfResult =
   { ok: true; asOf: string | null } | { ok: false; code: string }
 

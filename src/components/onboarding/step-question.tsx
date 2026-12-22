@@ -32,6 +32,7 @@ import {
 } from '@/lib/domain/viewpoint'
 import { ensureAnonymousSession } from '@/lib/supabase/anonymous-session'
 import { AmountField } from './amount-field'
+import { CashReach } from './cash-reach'
 import { writeDraft } from './draft-storage'
 import {
   useBudgetOutcome,
@@ -425,6 +426,9 @@ function AmountStep({
           },
         })}
       />
+      {field.name === 'cash' ? (
+        <CashReach cashManwon={parsed.ok ? parsed.value : null} />
+      ) : null}
       <StepNav step={step} canGoNext />
     </form>
   )

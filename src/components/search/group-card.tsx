@@ -47,9 +47,12 @@ function priceRange(min: number, max: number): string {
 export function GroupCard({
   card,
   districtName,
+  titleAs: Title = 'h4',
 }: {
   card: ListCard
   districtName: string | null
+  // 카드를 감싼 구역의 제목 바로 아래 단계
+  titleAs?: 'h3' | 'h4'
 }) {
   const { row, verdict, alternatives } = card
   const hasPrice =
@@ -63,7 +66,9 @@ export function GroupCard({
     <li className="flex flex-col gap-2 rounded-lg border p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h4 className="truncate text-base font-semibold">{row.aptName}</h4>
+          <Title className="truncate text-base font-semibold">
+            {row.aptName}
+          </Title>
           <p className="text-sm text-muted-foreground">
             {districtName ?? row.sggCd}
             {row.groupLabel !== null ? `, 전용 ${row.groupLabel}㎡` : null}

@@ -2,6 +2,9 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   alternativeCount,
+  countReachableDistricts,
+  coversDistricts,
+  districtFloorsSchema,
   formatAsOfDate,
   listHref,
   listSequence,
@@ -234,5 +237,102 @@ describe('데이터 기준일', () => {
   it('읽을 수 없으면 null이다', () => {
     expect(formatAsOfDate(null)).toBeNull()
     expect(formatAsOfDate('어제')).toBeNull()
+  })
+})
+
+describe('예산 안에 드는 곳이 있는 구의 수', () => {
+  const ceilings = {
+    boundaryAreaM2: 85,
+    upToBoundary: 30000,
+    aboveBoundary: 29000,
+  }
+  const floor = (
+    upToBoundary: number | null,
+    aboveBoundary: number | null,
+  ) => ({
+    sggCd: '11680',
+    upToBoundary,
+    aboveBoundary,
+  })
+
+  it.each([
+    ['좁은 쪽 최저가가 상한과 같다', floor(30000, null), 1],
+    ['좁은 쪽 최저가가 상한을 1만원 넘는다', floor(30001, null), 0],
+    ['넓은 쪽 최저가가 상한과 같다', floor(null, 29000), 1],
+    ['넓은 쪽 최저가가 상한을 1만원 넘는다', floor(null, 29001), 0],
+    ['넓은 쪽은 좁은 쪽 상한으로 재지 않는다', floor(40000, 29500), 0],
+    ['한쪽만 들어도 센다', floor(40000, 20000), 1],
+    ['양쪽 다 거래가 없다', floor(null, null), 0],
+  ])('%s', (_name, value, expected) => {
+    expect(countReachableDistricts([value], ceilings)).toBe(expected)
+  })
+
+  it('구마다 따로 센다', () => {
+    expect(
+      countReachableDistricts(
+        [floor(10000, null), floor(50000, 50000), floor(null, 20000)],
+        ceilings,
+      ),
+    ).toBe(2)
+    expect(countReachableDistricts([], ceilings)).toBe(0)
+  })
+
+  it('상한이 0이면 드는 구가 없다', () => {
+    expect(
+      countReachableDistricts([floor(1, 1)], {
+        boundaryAreaM2: 85,
+        upToBoundary: 0,
+        aboveBoundary: 0,
+      }),
+    ).toBe(0)
+  })
+})
+
+describe('구별 최저가 응답 검사', () => {
+  it('형식에 맞는 응답을 받는다', () => {
+    const body = {
+      floors: [{ sggCd: '11680', upToBoundary: 30000, aboveBoundary: null }],
+    }
+    expect(districtFloorsSchema.safeParse(body).success).toBe(true)
+  })
+
+  it.each([
+    [{ error: 'unavailable' }],
+    [
+      {
+        floors: [
+          { sggCd: '11680', upToBoundary: '30000', aboveBoundary: null },
+        ],
+      },
+    ],
+    [{ floors: [{ sggCd: '11680', upToBoundary: 0, aboveBoundary: null }] }],
+    [{ floors: [{ sggCd: '11680', upToBoundary: 1.5, aboveBoundary: null }] }],
+    [{ floors: [{ sggCd: '11680', upToBoundary: 30000 }] }],
+    [null],
+  ])('형식이 다른 응답은 거절한다: %o', (body) => {
+    expect(districtFloorsSchema.safeParse(body).success).toBe(false)
+  })
+})
+
+describe('구가 빠짐없이 들어 있는지', () => {
+  const floor = (sggCd: string) => ({
+    sggCd,
+    upToBoundary: 30000,
+    aboveBoundary: null,
+  })
+  const codes = ['11680', '11650']
+
+  it('구마다 한번씩 있으면 통과한다', () => {
+    expect(coversDistricts([floor('11650'), floor('11680')], codes)).toBe(true)
+  })
+
+  it.each([
+    ['빈 응답', []],
+    ['구 하나가 빠짐', [floor('11680')]],
+    ['같은 구가 두번', [floor('11680'), floor('11680')]],
+    ['모르는 구', [floor('11680'), floor('99999')]],
+    ['구가 더 많음', [floor('11680'), floor('11650'), floor('11110')]],
+  ])('%s이면 거절한다', (_name, floors) => {
+    expect(coversDistricts(floors, codes)).toBe(false)
   })
 })

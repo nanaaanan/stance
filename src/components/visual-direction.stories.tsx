@@ -27,7 +27,7 @@ export const TypeScale: Story = {
         <dt className="text-xs text-muted-foreground">본문</dt>
         <dd className="text-sm">
           예산 범위에 일부 가능합니다. 층수와 향, 발코니 확장 유무에 따라 판단이
-          갈립니다
+          달라집니다
         </dd>
       </div>
       <div>

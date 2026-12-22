@@ -1,4 +1,9 @@
-import type { SearchFilters, SearchSection } from './search-query'
+import { z } from 'zod'
+import type {
+  PriceCeilings,
+  SearchFilters,
+  SearchSection,
+} from './search-query'
 
 // 검색 목록의 조립
 //   - 묶음 여러 개를 정해진 순서로 이어 붙여 한 목록으로 쪽을 넘김
@@ -127,4 +132,50 @@ export function formatAsOfDate(iso: string | null): string | null {
   const month = String(kst.getUTCMonth() + 1).padStart(2, '0')
   const day = String(kst.getUTCDate()).padStart(2, '0')
   return `${kst.getUTCFullYear()}.${month}.${day}`
+}
+
+// 결과 화면에 미리 보이는 곳의 수
+export const PREVIEW_COUNT = 3
+
+// 구마다 유효 거래가 있는 그룹의 최저가(만원)
+//   - 면적 경계의 양쪽을 따로 둠
+//     - 경계를 넘는 면적은 부대비용이 더 붙어 상한이 다름
+//   - 경계에 걸친 그룹은 넘는 쪽에 넣음
+//     - 목록의 예산 안 조건과 같은 규칙
+//   - 그쪽에 거래가 없으면 null
+const districtFloorSchema = z.object({
+  sggCd: z.string(),
+  upToBoundary: z.number().int().positive().nullable(),
+  aboveBoundary: z.number().int().positive().nullable(),
+})
+
+export const districtFloorsSchema = z.object({
+  floors: z.array(districtFloorSchema),
+})
+
+export type DistrictFloor = z.infer<typeof districtFloorSchema>
+
+// 응답에 구가 빠짐없이 한번씩 들어 있는지
+//   - 빠진 구를 드는 곳이 없는 구로 세면 안내하는 숫자가 틀림
+export function coversDistricts(
+  floors: DistrictFloor[],
+  sggCds: readonly string[],
+): boolean {
+  if (floors.length !== sggCds.length) return false
+  const seen = new Set(floors.map((floor) => floor.sggCd))
+  return seen.size === sggCds.length && sggCds.every((code) => seen.has(code))
+}
+
+// 예산 안에 드는 그룹이 하나라도 있는 구의 수
+export function countReachableDistricts(
+  floors: DistrictFloor[],
+  ceilings: PriceCeilings,
+): number {
+  return floors.filter(
+    (floor) =>
+      (floor.upToBoundary !== null &&
+        floor.upToBoundary <= ceilings.upToBoundary) ||
+      (floor.aboveBoundary !== null &&
+        floor.aboveBoundary <= ceilings.aboveBoundary),
+  ).length
 }
