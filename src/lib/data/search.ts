@@ -6,6 +6,7 @@ import {
   sectionConditions,
   sectionOrder,
   type Condition,
+  type PriceCeilings,
   type SearchFilters,
   type SectionRequest,
 } from '@/lib/domain/search-query'
@@ -148,6 +149,35 @@ export async function countGroups(
   if (error) return { ok: false, code: error.code || 'no_code' }
   if (count === null) return { ok: false, code: 'no_count' }
   return { ok: true, total: count }
+}
+
+export type GroupWithinResult =
+  { ok: true; within: boolean } | { ok: false; code: string }
+
+// 한 평형이 예산 안 묶음에 드는지
+//   - countGroups의 예산 안 조건과 같은 조건
+//     - 다르면 대안 개수에서 자신을 빼는 계산이 어긋남
+export async function isGroupWithin(
+  supabase: SupabaseClient<Database>,
+  query: { aptSeq: string; groupId: string; ceilings: PriceCeilings },
+): Promise<GroupWithinResult> {
+  const conditions = sectionConditions({
+    section: 'within',
+    ceilings: query.ceilings,
+  })
+  if (conditions === null) return { ok: false, code: 'bad_ceilings' }
+
+  const { count, error } = await withConditions(
+    supabase
+      .from('search_group_view')
+      .select('apt_seq', { count: 'exact', head: true })
+      .eq('apt_seq', query.aptSeq)
+      .eq('group_id', query.groupId),
+    conditions,
+  )
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  if (count === null) return { ok: false, code: 'no_count' }
+  return { ok: true, within: count > 0 }
 }
 
 export type FloorPriceResult =

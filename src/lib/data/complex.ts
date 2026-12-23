@@ -151,3 +151,43 @@ export async function getComplexTrades(
     })),
   }
 }
+
+export type NearestPlaces = {
+  // 직선거리(m)
+  stationM: number
+  stationName: string
+  // 노선 이름이 없는 역은 null
+  stationLine: string | null
+  schoolM: number
+  schoolName: string
+}
+
+export type ComplexNearestResult =
+  { ok: true; nearest: NearestPlaces | null } | { ok: false; code: string }
+
+// 가장 가까운 역과 초등학교
+//   - 좌표가 없는 단지는 행이 없어 nearest가 null
+export async function getComplexNearest(
+  supabase: SupabaseClient<Database>,
+  aptSeq: string,
+): Promise<ComplexNearestResult> {
+  const { data, error } = await supabase
+    .from('complex_nearest')
+    .select(
+      'station_m,school_m,station:place!complex_nearest_station_id_fkey(name,line),school:place!complex_nearest_school_id_fkey(name)',
+    )
+    .eq('apt_seq', aptSeq)
+    .maybeSingle()
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  if (data === null) return { ok: true, nearest: null }
+  return {
+    ok: true,
+    nearest: {
+      stationM: data.station_m,
+      stationName: data.station.name,
+      stationLine: data.station.line,
+      schoolM: data.school_m,
+      schoolName: data.school.name,
+    },
+  }
+}

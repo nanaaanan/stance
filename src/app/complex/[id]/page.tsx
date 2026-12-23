@@ -1,32 +1,53 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { connection } from 'next/server'
 import { cache } from 'react'
+import {
+  GroupSummaryView,
+  type Alternatives,
+  type BudgetState,
+} from '@/components/complex/group-summary'
+import { Indicators, type NearestState } from '@/components/complex/indicators'
 import { TradeList } from '@/components/complex/trade-list'
 import { MissingValue } from '@/components/data-state/missing-value'
 import { ViewpointBanner } from '@/components/search/viewpoint-banner'
-import { districts, journey } from '@/lib/config'
+import { config, districts, journey } from '@/lib/config'
 import {
   getComplexAreas,
   getComplexHeader,
+  getComplexNearest,
   getComplexTrades,
   type ComplexHeaderResult,
 } from '@/lib/data/complex'
+import { countGroups, isGroupWithin } from '@/lib/data/search'
 import { loadDataAsOf } from '@/lib/data/search-list'
+import { readSessionBudget } from '@/lib/data/session-budget'
+import { priceCeilings } from '@/lib/domain/affordability'
 import {
   approvalYear,
   buildAreaTabs,
   formatDealDate,
   groupedAreas,
   isAptSeq,
+  MAX_TRADE_PAGES,
   parseDetailParams,
   pendingSince,
   pickTab,
   tabFilter,
+  tabName,
   TRADE_PAGE_SIZE,
 } from '@/lib/domain/complex-detail'
+import {
+  crossingSentence,
+  latestChange,
+  statsWindow,
+  summarizeGroup,
+  thinNote,
+} from '@/lib/domain/complex-indicators'
 import { describeDataState } from '@/lib/domain/data-state'
-import { formatAsOfDate } from '@/lib/domain/search-list'
+import { alternativeCount, formatAsOfDate } from '@/lib/domain/search-list'
+import { bandOfArea } from '@/lib/domain/search-query'
 import { createPublicClient } from '@/lib/supabase/public'
 
 type Props = {
@@ -71,7 +92,61 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const REPORT_DEADLINE_DAYS =
   journey.steps.find((step) => step.key === 'contract')?.deadlineDays ?? null
 
+// 예산 안에 드는 다른 곳의 수
+//   - 세지 못하면 안내를 붙이지 않음
+//     - 덧붙이는 정보의 실패로 화면을 막지 않음
+async function loadAlternatives(
+  supabase: ReturnType<typeof createPublicClient>,
+  input: {
+    aptSeq: string
+    groupId: string
+    minAreaM2: number
+    sggCd: string
+    districtName: string
+    budgetManwon: number
+  },
+): Promise<Alternatives | null> {
+  const areaBand = bandOfArea(input.minAreaM2)
+  if (areaBand === null) return null
+  const ceilings = priceCeilings(input.budgetManwon, config.regulation.cost)
+  const [within, self] = await Promise.all([
+    countGroups(supabase, {
+      request: { section: 'within', ceilings },
+      filters: { sggCd: input.sggCd, areaBand },
+    }),
+    isGroupWithin(supabase, {
+      aptSeq: input.aptSeq,
+      groupId: input.groupId,
+      ceilings,
+    }),
+  ])
+  if (!within.ok || !self.ok) {
+    console.error(
+      '대안 개수 읽기 실패:',
+      within.ok ? (self.ok ? '' : self.code) : within.code,
+    )
+    return null
+  }
+  const count = alternativeCount(within.total, self.within)
+  return count === null
+    ? null
+    : {
+        count,
+        selfExcluded: self.within,
+        sggCd: input.sggCd,
+        districtName: input.districtName,
+        areaBand,
+      }
+}
+
+// 한 평형의 지표를 세려고 읽는 거래 수의 상한
+//   - API가 한 요청에 주는 행 수와 같음
+const INDICATOR_TRADE_LIMIT = MAX_TRADE_PAGES * TRADE_PAGE_SIZE
+
 export default async function ComplexPage({ params, searchParams }: Props) {
+  // 요청 때 그리는 화면임을 먼저 알림
+  //   - 빌드 때의 미리 그리기는 cookies()에서 예외를 던져 멈추는 방식
+  await connection()
   const aptSeq = await readAptSeq(params)
   if (aptSeq === null) notFound()
 
@@ -92,10 +167,24 @@ export default async function ComplexPage({ params, searchParams }: Props) {
   const detail = parseDetailParams(await searchParams)
   const supabase = createPublicClient()
 
-  const [areas, asOf] = await Promise.all([
+  const [areas, asOf, budgetResult, nearestResult] = await Promise.all([
     getComplexAreas(supabase, aptSeq),
     loadDataAsOf(),
+    readSessionBudget(),
+    getComplexNearest(supabase, aptSeq),
   ])
+  if (!budgetResult.ok) console.error('예산 읽기 실패:', budgetResult.code)
+  if (!nearestResult.ok) console.error('거리 읽기 실패:', nearestResult.code)
+  const budget: BudgetState = !budgetResult.ok
+    ? { state: 'failed' }
+    : budgetResult.budget === null
+      ? { state: 'unset' }
+      : { state: 'set', manwon: budgetResult.budget.maxPriceManwon }
+  const nearest: NearestState = !nearestResult.ok
+    ? { state: 'failed' }
+    : nearestResult.nearest === null
+      ? { state: 'no_coords' }
+      : { state: 'found', nearest: nearestResult.nearest }
   if (!areas.ok) console.error('면적 읽기 실패:', areas.code)
   const areaRows = areas.ok ? areas.areas : []
   const grouped = groupedAreas(areaRows)
@@ -123,22 +212,68 @@ export default async function ComplexPage({ params, searchParams }: Props) {
     latest.ok ? (latest.rows[0]?.areaM2 ?? null) : null,
   )
 
+  // 지표는 최근 1년 전체를 세어야 해서 보이는 쪽수보다 넓게 읽음
   const trades = await getComplexTrades(supabase, {
     aptSeq,
     filter: active === null ? null : tabFilter(active),
-    limit: detail.pages * TRADE_PAGE_SIZE,
+    limit: INDICATOR_TRADE_LIMIT,
   })
   if (!trades.ok) console.error('거래 읽기 실패:', trades.code)
 
   const asOfIso = asOf.ok ? asOf.asOf : null
+  const districtName =
+    districts.find((district) => district.code === complex.sggCd)?.name ??
+    complex.sggCd
+
+  // 평형으로 묶인 탭만 요약
+  //   - 그 밖의 탭은 면적이 섞여 있어 가격 범위가 뜻을 잃음
+  const group = active?.kind === 'group' ? active : null
+  const window = statsWindow(new Date())
+  const fitInput = {
+    window,
+    budgetManwon: budget.state === 'set' ? budget.manwon : null,
+    policy: config.regulation.cost,
+  }
+  // 읽은 거래가 1년 창을 다 덮는지
+  //   - 상한에 걸려 잘렸으면 건수를 세지 않음
+  const oldest = trades.ok ? trades.rows.at(-1) : undefined
+  const coversWindow =
+    trades.ok &&
+    (trades.rows.length >= trades.total ||
+      (oldest !== undefined &&
+        oldest.dealDate.slice(0, 7).replace('-', '') < window.startYm))
+  // 잘린 목록에서 비교할 거래를 못 찾은 것은 거래가 모자란 것과 다름
+  const change = trades.ok ? latestChange(trades.rows) : null
+  const comparable =
+    trades.ok && (change !== null || trades.rows.length >= trades.total)
+  const summary =
+    group !== null && trades.ok && coversWindow
+      ? summarizeGroup(trades.rows, fitInput)
+      : null
+  const thin =
+    summary?.kind === 'traded' && trades.ok
+      ? thinNote(trades.rows, {
+          validCount: summary.validCount,
+          asOfIso,
+          deadlineDays: REPORT_DEADLINE_DAYS,
+        })
+      : null
+  const alternatives =
+    thin !== null && group !== null && budget.state === 'set'
+      ? await loadAlternatives(supabase, {
+          aptSeq,
+          groupId: group.id,
+          minAreaM2: Math.min(...group.areas),
+          sggCd: complex.sggCd,
+          districtName,
+          budgetManwon: budget.manwon,
+        })
+      : null
   const asOfDate = formatAsOfDate(asOfIso)
   const since =
     REPORT_DEADLINE_DAYS === null
       ? null
       : pendingSince(asOfIso, REPORT_DEADLINE_DAYS)
-  const districtName =
-    districts.find((district) => district.code === complex.sggCd)?.name ??
-    complex.sggCd
   const builtYear = approvalYear(complex.approvalDate)
 
   return (
@@ -177,6 +312,28 @@ export default async function ComplexPage({ params, searchParams }: Props) {
 
       <ViewpointBanner />
 
+      <section
+        aria-labelledby="complex-indicators"
+        className="flex flex-col gap-2"
+      >
+        <h2 id="complex-indicators" className="text-lg font-semibold">
+          지표
+        </h2>
+        <Indicators
+          nearest={nearest}
+          metersPerMinute={config.assumptions.walkMetersPerMinute}
+          // 거래를 읽지 못했거나 다 읽지 못했으면 직전 거래 비교를 내지 않음
+          //   - 거래가 모자란 것으로 읽히지 않게 함
+          groupName={group !== null && comparable ? tabName(group) : null}
+          change={change}
+          crossing={
+            trades.ok && coversWindow
+              ? crossingSentence(trades.rows, fitInput)
+              : null
+          }
+        />
+      </section>
+
       <section aria-labelledby="complex-trades" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="complex-trades" className="text-lg font-semibold">
@@ -199,11 +356,21 @@ export default async function ComplexPage({ params, searchParams }: Props) {
             aptSeq={aptSeq}
             tabs={tabs}
             active={active}
-            trades={trades.rows}
+            trades={trades.rows.slice(0, detail.pages * TRADE_PAGE_SIZE)}
             total={trades.total}
             pages={detail.pages}
             asOf={asOfIso}
             reportDeadlineDays={REPORT_DEADLINE_DAYS}
+            summary={
+              summary !== null ? (
+                <GroupSummaryView
+                  summary={summary}
+                  budget={budget}
+                  thin={thin}
+                  alternatives={alternatives}
+                />
+              ) : null
+            }
           />
         ) : (
           <p className="text-sm">
