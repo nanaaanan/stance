@@ -213,6 +213,10 @@ const assumptionsSchema = z.strictObject({
   repayment: z.literal('equal_payment'),
   rateType: z.literal('variable'),
   walkMetersPerMinute: z.int().positive(),
+  stressScenario: z.strictObject({
+    priceDropPercent: z.number().positive().lt(100),
+    rateRisePercentPoint: z.number().positive(),
+  }),
 })
 
 export type Regulation = z.infer<typeof regulationSchema>
