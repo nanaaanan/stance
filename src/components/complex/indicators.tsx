@@ -1,0 +1,147 @@
+import type { ReactNode } from 'react'
+import { StateNote } from '@/components/data-state/state-note'
+import type { NearestPlaces } from '@/lib/data/complex'
+import { formatDealDate } from '@/lib/domain/complex-detail'
+import {
+  changeSentence,
+  DISTANCE_NOTES,
+  walkMinutes,
+  type IndicatorKey,
+  type PriceChange,
+} from '@/lib/domain/complex-indicators'
+import { LensNote, LensOrder } from './lens'
+
+// 교육부 학구도안내서비스
+const SCHOOL_ZONE_URL = 'https://schoolzone.emac.kr'
+
+function Distance({
+  label,
+  name,
+  meters,
+  metersPerMinute,
+}: {
+  label: string
+  name: string
+  meters: number
+  metersPerMinute: number
+}) {
+  const minutes = walkMinutes(meters, metersPerMinute)
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="text-base font-semibold tabular-nums">
+        {name}
+        {minutes !== null ? `, 도보 약 ${minutes}분` : null}
+      </p>
+      <p className="text-xs text-muted-foreground tabular-nums">
+        직선거리 {Math.round(meters)}m를 1분에 {metersPerMinute}m 걷는 것으로
+        계산한 시간입니다.
+      </p>
+    </>
+  )
+}
+
+export type NearestState =
+  | { state: 'found'; nearest: NearestPlaces }
+  | { state: 'no_coords' }
+  | { state: 'failed' }
+
+// 지표 항목을 만들어 관점의 순서대로 늘어놓음
+//   - change가 null이면 비교할 유효 거래가 모자란 것
+export function Indicators({
+  nearest,
+  metersPerMinute,
+  groupName,
+  change,
+  crossing,
+}: {
+  nearest: NearestState
+  metersPerMinute: number
+  // 평형을 가리지 못하면 null
+  groupName: string | null
+  change: PriceChange | null
+  crossing: string | null
+}) {
+  const items: Partial<Record<IndicatorKey, ReactNode>> = {}
+  // 평형으로 묶지 못한 거래는 면적이 섞여 있어 앞뒤 금액을 비교하지 않음
+  if (groupName !== null) {
+    items.change = (
+      <>
+        <p className="text-sm text-muted-foreground">
+          {groupName} 직전 거래 대비
+        </p>
+        {change !== null ? (
+          <>
+            <p className="text-base font-semibold tabular-nums">
+              {changeSentence(change)}
+            </p>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {formatDealDate(change.latestDate)} 계약을{' '}
+              {formatDealDate(change.previousDate)} 계약과 비교했습니다. 해제된
+              거래와 직거래는 뺐습니다.
+            </p>
+            {crossing !== null ? <p className="text-sm">{crossing}</p> : null}
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            유효한 거래가 2건에 못 미쳐 직전 거래와 비교하지 않았습니다.
+          </p>
+        )}
+      </>
+    )
+  }
+
+  if (nearest.state === 'found') {
+    const { nearest: places } = nearest
+    items.school = (
+      <>
+        <Distance
+          label="가장 가까운 초등학교"
+          name={places.schoolName}
+          meters={places.schoolM}
+          metersPerMinute={metersPerMinute}
+        />
+        <LensNote notes={DISTANCE_NOTES.school} />
+        <p className="text-xs text-muted-foreground">
+          실제 배정 학교는 통학구역으로 정해집니다.{' '}
+          <a
+            href={SCHOOL_ZONE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            학구도안내서비스에서 확인
+          </a>
+        </p>
+      </>
+    )
+    items.station = (
+      <>
+        <Distance
+          label="가장 가까운 지하철역"
+          name={
+            places.stationLine !== null
+              ? `${places.stationName} (${places.stationLine})`
+              : places.stationName
+          }
+          meters={places.stationM}
+          metersPerMinute={metersPerMinute}
+        />
+        <LensNote notes={DISTANCE_NOTES.station} />
+      </>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <LensOrder items={items} />
+      {nearest.state === 'no_coords' ? (
+        <StateNote state={{ kind: 'no_coords' }} />
+      ) : nearest.state === 'failed' ? (
+        <p className="text-sm text-muted-foreground">
+          역과 학교 거리를 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
+        </p>
+      ) : null}
+    </div>
+  )
+}

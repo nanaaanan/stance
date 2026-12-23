@@ -2,66 +2,39 @@
 
 import Link from 'next/link'
 import { writeDraft } from '@/components/onboarding/draft-storage'
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
-  DRAFT_STORAGE_KEY,
   parseDraft,
-  savedViewpoint,
   withDirection,
   type SavedViewpoint,
 } from '@/lib/domain/onboarding-draft'
 import { LEAN_LABELS, type Lean } from '@/lib/domain/viewpoint'
+import { DRAFT_CHANGE_EVENT, readDraftRaw, useViewpoint } from './use-viewpoint'
 
 const OTHER: Record<Lean, Lean> = { residence: 'asset', asset: 'residence' }
 
-// 같은 탭에서 쓴 값은 storage 이벤트가 오지 않아 따로 알림
-const CHANGE_EVENT = 'stance:draft-change'
-
-function subscribe(onChange: () => void) {
-  window.addEventListener('storage', onChange)
-  window.addEventListener(CHANGE_EVENT, onChange)
-  return () => {
-    window.removeEventListener('storage', onChange)
-    window.removeEventListener(CHANGE_EVENT, onChange)
-  }
-}
-
-// 파싱한 객체가 아닌 저장된 글자를 돌려줄 것
-//   - 호출마다 새 객체를 돌려주면 값이 바뀐 것으로 보여 렌더링이 끝나지 않음
-function readRaw(): string | null {
-  try {
-    return window.localStorage.getItem(DRAFT_STORAGE_KEY)
-  } catch {
-    return null
-  }
-}
-
-// 서버와 첫 렌더링에서는 저장소를 읽을 수 없음
-//   - 없음으로 그리면 관점이 있는 사람에게 진단 안내가 잠깐 보였다 바뀜
-const NOT_READ = undefined
-
 export function ViewpointBanner() {
-  const raw = useSyncExternalStore(subscribe, readRaw, () => NOT_READ)
-  const draft = useMemo(() => (raw ? parseDraft(raw) : null), [raw])
+  const state = useViewpoint()
   const [saveFailed, setSaveFailed] = useState(false)
 
-  if (raw === NOT_READ) {
+  if (!state.read) {
     return <div className="h-[58px] rounded-lg border" aria-hidden />
   }
+  const { draft } = state
 
   return (
     <ViewpointBannerView
-      viewpoint={savedViewpoint(draft)}
+      viewpoint={state.viewpoint}
       saveFailed={saveFailed}
       onSwitch={(direction) => {
         if (draft === null) return
         writeDraft(withDirection(draft, direction))
         // writeDraft는 쓰기 실패를 알리지 않아 다시 읽어 확인
         //   - 저장소가 가득 찼거나 막혀 있으면 값이 그대로 남음
-        const written = parseDraft(readRaw())
+        const written = parseDraft(readDraftRaw())
         setSaveFailed(written?.chosenDirection !== direction)
-        window.dispatchEvent(new Event(CHANGE_EVENT))
+        window.dispatchEvent(new Event(DRAFT_CHANGE_EVENT))
       }}
     />
   )

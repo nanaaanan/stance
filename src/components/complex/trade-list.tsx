@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { FactBadge } from '@/components/data-state/fact-badge'
 import type { TradeRow } from '@/lib/data/complex'
 import { formatManwon } from '@/lib/domain/budget-input'
@@ -77,6 +78,7 @@ export function TradeList({
   pages,
   asOf,
   reportDeadlineDays,
+  summary,
 }: {
   aptSeq: string
   tabs: AreaTab[]
@@ -90,6 +92,9 @@ export function TradeList({
   // 기한을 모르면 null
   //   - 신고 기한 표시를 하지 않음
   reportDeadlineDays: number | null
+  // 고른 평형의 요약
+  //   - 탭 바로 아래에 두어 어느 평형의 값인지 알게 함
+  summary?: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -123,6 +128,8 @@ export function TradeList({
           어느 평형으로도 묶지 못한 면적의 거래입니다.
         </p>
       ) : null}
+
+      {summary}
 
       {total === 0 ? (
         <p className="text-sm text-muted-foreground">
