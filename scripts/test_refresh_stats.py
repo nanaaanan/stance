@@ -67,6 +67,33 @@ class RefreshStatsTest(unittest.TestCase):
         ])
         self.assertEqual(errors.getvalue(), "")
 
+    def test_named_function_is_the_only_one_called(self):
+        result = {"trade_last_seen_at": "2026-11-25T00:00:00+00:00",
+                  "refreshed_at": "2026-11-25T00:10:00+00:00"}
+        with (
+            patch.object(refresh_stats, "_sb_config", return_value=("url", "key")),
+            patch.object(refresh_stats, "_sb_request", side_effect=[result]) as request,
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(refresh_stats.main(["refresh_data_as_of"]), 0)
+        self.assertEqual(request.call_args_list,
+                         [call("POST", "rpc/refresh_data_as_of", "url", "key", body={})])
+        self.assertEqual(output.getvalue().splitlines()[0], "refresh_data_as_of")
+
+    def test_default_run_does_not_call_the_as_of_function(self):
+        self.assertNotIn("refresh_data_as_of", refresh_stats.FUNCTIONS)
+
+    def test_unknown_function_name_calls_nothing(self):
+        with (
+            patch.object(refresh_stats, "_sb_config") as config,
+            patch.object(refresh_stats, "_sb_request") as request,
+            redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.assertEqual(refresh_stats.main(["drop_everything"]), 2)
+        config.assert_not_called()
+        request.assert_not_called()
+        self.assertIn("drop_everything", errors.getvalue())
+
     def test_trade_failure_skips_rent_and_prints_first_300_characters(self):
         for status in (0, 401, 403, 500):
             with (

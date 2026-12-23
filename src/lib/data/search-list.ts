@@ -303,7 +303,9 @@ const cachedDataAsOf = unstable_cache(
     if (!result.ok) throw new Error(`data_as_of:${result.code}`)
     return result.asOf
   },
-  ['search-data-as-of'],
+  // 읽는 곳이 바뀌면 이름도 바꿀 것
+  //   - 캐시는 배포를 넘어 남음
+  ['data-as-of-table'],
   { revalidate: AS_OF_REVALIDATE_SECONDS },
 )
 

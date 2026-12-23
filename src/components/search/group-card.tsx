@@ -1,9 +1,11 @@
 import Link from 'next/link'
+import { FactBadge } from '@/components/data-state/fact-badge'
 import { MissingValue } from '@/components/data-state/missing-value'
 import { StateNote } from '@/components/data-state/state-note'
 import type { ListCard } from '@/lib/data/search-list'
 import { describeVerdict, type Verdict } from '@/lib/domain/affordability'
 import { formatManwon } from '@/lib/domain/budget-input'
+import { detailHref } from '@/lib/domain/complex-detail'
 import { listHref, thinSampleMessage } from '@/lib/domain/search-list'
 import { BAND_NAMES } from './band-names'
 import { cn } from '@/lib/utils'
@@ -24,16 +26,6 @@ function VerdictBadge({ verdict }: { verdict: Verdict }) {
       )}
     >
       {badge}
-    </span>
-  )
-}
-
-// 판정이 아닌 사실 표시
-//   - 판정 배지와 모양이 같으면 사실이 판정으로 읽힘
-function FactBadge({ children }: { children: string }) {
-  return (
-    <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs">
-      {children}
     </span>
   )
 }
@@ -67,7 +59,12 @@ export function GroupCard({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <Title className="truncate text-base font-semibold">
-            {row.aptName}
+            <Link
+              href={detailHref(row.aptSeq, { tab: row.groupId, pages: 1 })}
+              className="underline-offset-4 hover:underline"
+            >
+              {row.aptName}
+            </Link>
           </Title>
           <p className="text-sm text-muted-foreground">
             {districtName ?? row.sggCd}
