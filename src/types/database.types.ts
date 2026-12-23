@@ -280,6 +280,25 @@ export type Database = {
           },
         ]
       }
+      data_as_of: {
+        Row: {
+          id: boolean
+          refreshed_at: string
+          trade_last_seen_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          refreshed_at: string
+          trade_last_seen_at?: string | null
+        }
+        Update: {
+          id?: boolean
+          refreshed_at?: string
+          trade_last_seen_at?: string | null
+        }
+        Relationships: []
+      }
       deal_change_log: {
         Row: {
           changed_at: string
@@ -933,6 +952,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      refresh_data_as_of: { Args: Record<PropertyKey, never>; Returns: Json }
       refresh_rent_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       refresh_trade_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       trade_stat_reason: {

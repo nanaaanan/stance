@@ -139,6 +139,28 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python3 scripts/refresh_stats.py | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # 화면의 데이터 기준 시각을 다시 계산
+  # refresh와 따로 둔 이유
+  #   - refresh는 수집이 전부 성공한 날에만 돌고 앞 단계가 실패하면 뒤를 건너뜀
+  #   - 일부 구간만 들어온 날에도 원장은 그만큼 새로 확인된 것
+  # 수집이 취소된 날만 건너뜀
+  #   - DB가 원장에서 직접 계산하므로 수집이 실패한 날에 돌아도 값이 앞서지 않음
+  as_of:
+    needs: collect
+    if: ${{ !cancelled() && needs.collect.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: 데이터 기준 시각
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 scripts/refresh_stats.py refresh_data_as_of
+
   # 60일 무커밋 시 스케줄 워크플로가 자동 비활성화되는 것 방어
   # collect 와 분리한 이유
   #   - 실행 보장만이면 if: always() 로 충분

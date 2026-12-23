@@ -181,19 +181,18 @@ export type DataAsOfResult =
   { ok: true; asOf: string | null } | { ok: false; code: string }
 
 // 매매 원장을 마지막으로 확인한 시각
-//   - 거래가 한건도 없으면 null
+//   - 거래가 한건도 없거나 아직 계산된 적이 없으면 null
 //   - 통계의 refreshed_at은 계산 시각이라 이 값을 대신할 수 없음
-//   - 인덱스가 없는 칸이라 요청마다 부르지 말고 결과를 캐시할 것
-//     - 인덱스를 걸면 수집 때마다 모든 행의 인덱스가 바뀜
+//   - trade에서 직접 최댓값을 찾지 말 것
+//     - last_seen_at에 인덱스가 없어 전체를 훑고 익명 역할의 문장 제한에 걸림
+//     - 인덱스를 걸면 수집 때마다 고쳐지는 행이 전부 인덱스를 다시 씀
 export async function getDataAsOf(
   supabase: SupabaseClient<Database>,
 ): Promise<DataAsOfResult> {
   const { data, error } = await supabase
-    .from('trade')
-    .select('last_seen_at')
-    .order('last_seen_at', { ascending: false })
-    .limit(1)
+    .from('data_as_of')
+    .select('trade_last_seen_at')
     .maybeSingle()
   if (error) return { ok: false, code: error.code || 'no_code' }
-  return { ok: true, asOf: data?.last_seen_at ?? null }
+  return { ok: true, asOf: data?.trade_last_seen_at ?? null }
 }
