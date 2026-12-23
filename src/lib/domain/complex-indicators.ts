@@ -282,6 +282,13 @@ export function lowFloorNotes(
     : null
 }
 
+// 최근 계약부터 늘어놓은 목록에서 가장 최근 유효 거래
+export function latestValidTrade<T extends IndicatorTrade>(
+  trades: readonly T[],
+): T | null {
+  return trades.find(isValid) ?? null
+}
+
 export type PriceChange = {
   // 가장 최근 유효 거래의 금액에서 그 앞 유효 거래의 금액을 뺀 값
   diffManwon: number

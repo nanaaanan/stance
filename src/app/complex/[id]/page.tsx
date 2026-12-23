@@ -9,6 +9,11 @@ import {
   type BudgetState,
 } from '@/components/complex/group-summary'
 import { Indicators, type NearestState } from '@/components/complex/indicators'
+import {
+  StressCard,
+  type StressBasis,
+  type StressBudget,
+} from '@/components/complex/stress-card'
 import { TradeList } from '@/components/complex/trade-list'
 import { MissingValue } from '@/components/data-state/missing-value'
 import { ViewpointBanner } from '@/components/search/viewpoint-banner'
@@ -41,10 +46,12 @@ import {
 import {
   crossingSentence,
   latestChange,
+  latestValidTrade,
   statsWindow,
   summarizeGroup,
   thinNote,
 } from '@/lib/domain/complex-indicators'
+import { calculateAcquisitionCost } from '@/lib/domain/cost'
 import { describeDataState } from '@/lib/domain/data-state'
 import { alternativeCount, formatAsOfDate } from '@/lib/domain/search-list'
 import { bandOfArea } from '@/lib/domain/search-query'
@@ -180,6 +187,15 @@ export default async function ComplexPage({ params, searchParams }: Props) {
     : budgetResult.budget === null
       ? { state: 'unset' }
       : { state: 'set', manwon: budgetResult.budget.maxPriceManwon }
+  const stressBudget: StressBudget = !budgetResult.ok
+    ? { state: 'failed' }
+    : budgetResult.budget === null
+      ? { state: 'unset' }
+      : {
+          state: 'set',
+          cashManwon: budgetResult.budget.cashManwon,
+          maxPriceManwon: budgetResult.budget.maxPriceManwon,
+        }
   const nearest: NearestState = !nearestResult.ok
     ? { state: 'failed' }
     : nearestResult.nearest === null
@@ -246,6 +262,30 @@ export default async function ComplexPage({ params, searchParams }: Props) {
   const change = trades.ok ? latestChange(trades.rows) : null
   const comparable =
     trades.ok && (change !== null || trades.rows.length >= trades.total)
+  // 상환 부담의 기준은 고른 평형의 가장 최근 유효 거래
+  const basisTrade =
+    group !== null && trades.ok ? latestValidTrade(trades.rows) : null
+  // 잘린 목록에서 유효 거래를 못 찾은 것은 없는 것과 다름
+  const stressBasis: StressBasis =
+    group === null
+      ? { state: 'none' }
+      : !trades.ok || (basisTrade === null && trades.rows.length < trades.total)
+        ? { state: 'unavailable' }
+        : basisTrade === null
+          ? { state: 'none' }
+          : {
+              state: 'found',
+              groupName: tabName(group),
+              dealDate: basisTrade.dealDate,
+              priceManwon: basisTrade.amountManwon,
+              costManwon: calculateAcquisitionCost(
+                {
+                  priceManwon: basisTrade.amountManwon,
+                  exclusiveAreaM2: basisTrade.areaM2,
+                },
+                config.regulation.cost,
+              ).totalManwon,
+            }
   const summary =
     group !== null && trades.ok && coversWindow
       ? summarizeGroup(trades.rows, fitInput)
@@ -311,6 +351,22 @@ export default async function ComplexPage({ params, searchParams }: Props) {
       </div>
 
       <ViewpointBanner />
+
+      <section aria-labelledby="complex-stress" className="flex flex-col gap-2">
+        <h2 id="complex-stress" className="text-lg font-semibold">
+          상환 부담
+        </h2>
+        <StressCard
+          basis={stressBasis}
+          budget={stressBudget}
+          policy={{
+            mortgageRatePercent: config.market.mortgageRate.ratePercent,
+            termYears: config.assumptions.termYears,
+            dsrLimitPercent: config.regulation.loan.dsr.limitPercent,
+          }}
+          scenario={config.assumptions.stressScenario}
+        />
+      </section>
 
       <section
         aria-labelledby="complex-indicators"
