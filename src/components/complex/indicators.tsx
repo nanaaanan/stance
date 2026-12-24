@@ -108,7 +108,7 @@ export function Indicators({
             href={SCHOOL_ZONE_URL}
             target="_blank"
             rel="noreferrer"
-            className="underline underline-offset-4"
+            className="tap-area underline underline-offset-4"
           >
             학구도안내서비스에서 확인
           </a>

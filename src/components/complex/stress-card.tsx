@@ -168,7 +168,7 @@ export function StressCardView({
         </p>
         <Link
           href="/onboarding"
-          className="text-sm font-medium underline underline-offset-4"
+          className="tap-area text-sm font-medium underline underline-offset-4"
         >
           예산 계산하기
         </Link>

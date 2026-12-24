@@ -17,7 +17,7 @@ const SECTION_TITLES: Record<SearchSection, string> = {
 // 예산을 계산하지 않은 것과 읽지 못한 것은 안내가 다름
 export type BudgetState = 'set' | 'unset' | 'failed'
 
-const linkClass = 'font-medium underline underline-offset-4'
+const linkClass = 'tap-area font-medium underline underline-offset-4'
 
 function Summary({
   list,

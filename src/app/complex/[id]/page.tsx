@@ -321,7 +321,7 @@ export default async function ComplexPage({ params, searchParams }: Props) {
       <div className="flex flex-col gap-2">
         <Link
           href={`/search?sgg=${complex.sggCd}`}
-          className="text-sm text-muted-foreground underline underline-offset-4"
+          className="tap-area self-start text-sm text-muted-foreground underline underline-offset-4"
         >
           {districtName} 검색으로
         </Link>

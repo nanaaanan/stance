@@ -9,7 +9,7 @@ export function SiteHeader() {
   return (
     <header className="border-b">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-4">
-        <Link href="/" className="text-base font-semibold">
+        <Link href="/" className="tap-area text-base font-semibold">
           stance
         </Link>
         <nav aria-label="주요 메뉴">
@@ -22,7 +22,7 @@ export function SiteHeader() {
                 <Link
                   href={item.href}
                   prefetch={item.ready ? undefined : false}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="tap-area text-muted-foreground hover:text-foreground"
                 >
                   {item.label}
                 </Link>

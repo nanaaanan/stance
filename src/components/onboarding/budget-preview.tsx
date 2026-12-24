@@ -9,7 +9,8 @@ import { PreviewGate } from './preview-gate'
 
 const DISTRICT_NAMES = new Map(districts.map((d) => [d.code, d.name]))
 
-const linkClass = 'self-start text-sm font-medium underline underline-offset-4'
+const linkClass =
+  'tap-area self-start text-sm font-medium underline underline-offset-4'
 
 // 저장한 예산으로 볼 수 있는 곳의 앞머리
 //   - 덧붙이는 정보라 읽지 못하면 아무것도 그리지 않음

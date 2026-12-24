@@ -87,7 +87,7 @@ export function ViewpointBannerView({
           <p className="text-sm">아직 관점을 정하지 않았습니다.</p>
           <Link
             href="/onboarding"
-            className="text-sm font-medium underline underline-offset-4"
+            className="tap-area text-sm font-medium underline underline-offset-4"
           >
             관점 진단하기
           </Link>
