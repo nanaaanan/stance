@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 서울 아파트 실거래 기반 프롭테크 웹앱. 1인 풀스택 개발.
 
@@ -89,3 +89,13 @@ data/                     matching-failures.csv 등 산출물
 판단 근거가 되는 사실 주장에는 등급을 붙인다. 코드와 설명문에는 붙이지 않는다.
 [T] 도구 결과(커맨드+출력) [F] 파일(경로:줄) [K] 미검증 일반지식
 [I] 추론(무엇을 결합했는지) [G] 제안이나 추측
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
