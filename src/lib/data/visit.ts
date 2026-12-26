@@ -1,0 +1,277 @@
+import 'server-only'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { complexKey, type ComplexKey } from '@/lib/domain/my-list'
+import type { Lean } from '@/lib/domain/viewpoint'
+import {
+  directionOfStored,
+  type StoredViewpoint,
+} from '@/lib/domain/viewpoint-sync'
+import {
+  answerColumns,
+  answersFromRow,
+  type VisitAnswers,
+  type VisitSnapshot,
+} from '@/lib/domain/visit'
+import { createPublicClient } from '@/lib/supabase/public'
+import { createClient } from '@/lib/supabase/server'
+import type { Database } from '@/types/database.types'
+import { getGroupsOfComplexes } from './search'
+import { readViewpoint } from './viewpoint'
+
+type Client = SupabaseClient<Database>
+
+const ANSWER_COLUMNS =
+  'id,apt_seq,group_id,viewpoint,visited_at,weather,floor,light_level,facing,noise_level,noise_source,slope,jeonse_listing_count,jeonse_agent_count,nego_manwon,stress_answer,memo,next_action,viewpoint_same' as const
+
+export type VisitRecord = ComplexKey & { id: string; answers: VisitAnswers }
+
+export type ReadVisitResult =
+  { ok: true; visit: VisitRecord | null } | { ok: false; code: string }
+
+// 기록 하나
+//   - 없거나 남의 기록이면 visit이 null
+//     - 두 경우를 구분하지 않아 남의 기록이 있는지 알 수 없음
+//   - user_id 조건을 빼지 말 것
+//     - RLS가 남의 행을 막지만 조건이 없으면 정책이 바뀐 날 남의 행이 읽힘
+export async function readVisit(
+  supabase: Client,
+  userId: string,
+  visitId: string,
+): Promise<ReadVisitResult> {
+  const { data, error } = await supabase
+    .from('visit_record')
+    .select(ANSWER_COLUMNS)
+    .eq('user_id', userId)
+    .eq('id', visitId)
+    .maybeSingle()
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  if (data === null) return { ok: true, visit: null }
+  const answers = answersFromRow(data)
+  if (answers === null) return { ok: false, code: 'bad_row' }
+  return {
+    ok: true,
+    visit: {
+      id: data.id,
+      aptSeq: data.apt_seq,
+      groupId: data.group_id,
+      answers,
+    },
+  }
+}
+
+export type FindVisitResult =
+  { ok: true; visitId: string | null } | { ok: false; code: string }
+
+export async function findVisitId(
+  supabase: Client,
+  userId: string,
+  key: ComplexKey,
+): Promise<FindVisitResult> {
+  const base = supabase
+    .from('visit_record')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('apt_seq', key.aptSeq)
+  // eq에 null을 넣으면 어느 행과도 맞지 않음
+  const { data, error } = await (
+    key.groupId === null
+      ? base.is('group_id', null)
+      : base.eq('group_id', key.groupId)
+  ).maybeSingle()
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  return { ok: true, visitId: data?.id ?? null }
+}
+
+export type CreateVisitResult =
+  | { ok: true; visitId: string }
+  // 같은 곳에 이미 기록이 있음
+  | { ok: false; code: 'exists'; visitId: string }
+  | { ok: false; code: string }
+
+// 기록을 만들고 저장 당시 값을 함께 남김
+//   - upsert로 바꾸지 말 것
+//     - 겹칠 때 보낸 칸을 전부 덮으려다 권한 오류(42501)
+//     - snapshot_data와 키에는 UPDATE 권한이 없음
+//   - 같은 곳에 두번 만들면 unique가 거절(23505)하고 먼저 만든 기록의 id를 돌려줌
+//   - 없는 단지 번호는 FK가 거절(23503)
+export async function createVisit(
+  supabase: Client,
+  userId: string,
+  key: ComplexKey,
+  answers: VisitAnswers,
+  snapshot: VisitSnapshot,
+): Promise<CreateVisitResult> {
+  const { data, error } = await supabase
+    .from('visit_record')
+    .insert({
+      user_id: userId,
+      apt_seq: key.aptSeq,
+      group_id: key.groupId,
+      viewpoint: answers.viewpoint,
+      snapshot_data: snapshot,
+      ...answerColumns(answers),
+    })
+    .select('id')
+    .single()
+  if (!error) return { ok: true, visitId: data.id }
+  if (error.code !== '23505')
+    return { ok: false, code: error.code || 'no_code' }
+  const existing = await findVisitId(supabase, userId, key)
+  if (!existing.ok) return existing
+  return existing.visitId === null
+    ? { ok: false, code: 'conflict_gone' }
+    : { ok: false, code: 'exists', visitId: existing.visitId }
+}
+
+export type UpdateVisitResult =
+  | { ok: true }
+  // 없거나 남의 기록이거나 기록의 관점이 보낸 답의 관점과 다름
+  | { ok: false; code: 'not_found' }
+  | { ok: false; code: string }
+
+// 답만 고쳐씀
+//   - 보내는 칸은 answerColumns가 주는 것뿐
+//     - 키, 관점, snapshot_data를 넣으면 권한 오류(42501)
+//   - viewpoint 조건을 빼지 말 것
+//     - 다른 탭에서 관점이 바뀐 기록에 옛 관점의 답을 쓰면 CHECK가 거절(23514)
+//   - 고친 행을 돌려받아 0행인 경우를 가림
+//     - 조건에 맞는 행이 없어도 UPDATE는 오류가 아님
+export async function updateVisit(
+  supabase: Client,
+  userId: string,
+  visitId: string,
+  answers: VisitAnswers,
+): Promise<UpdateVisitResult> {
+  const { data, error } = await supabase
+    .from('visit_record')
+    .update(answerColumns(answers))
+    .eq('user_id', userId)
+    .eq('id', visitId)
+    .eq('viewpoint', answers.viewpoint)
+    .select('id')
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  return data.length === 0 ? { ok: false, code: 'not_found' } : { ok: true }
+}
+
+// 체크리스트 화면이 가리키는 곳
+//   - 기록이 있으면 기록의 id
+//   - 아직 없으면 단지와 표시그룹
+export type VisitTarget =
+  { kind: 'record'; visitId: string } | { kind: 'new'; key: ComplexKey }
+
+export type VisitScreen =
+  | { kind: 'failed' }
+  | { kind: 'not_found' }
+  // 새로 쓰려는 곳에 이미 기록이 있음
+  | { kind: 'exists'; visitId: string }
+  | {
+      kind: 'ready'
+      key: ComplexKey
+      aptName: string
+      sggCd: string
+      // 표시그룹의 대표 면적
+      //   - groupFound가 false면 저장한 표시그룹이 지금 데이터에 없는 것
+      groupLabel: number | null
+      groupFound: boolean
+      visit: VisitRecord | null
+      // 서버에 올라온 온보딩 답과 지금의 관점
+      stored: StoredViewpoint | null
+      direction: Lean | null
+    }
+
+// 체크리스트 화면이 읽는 것 전부
+//   - 세션이 없으면 기록도 관점도 없는 것으로 읽음
+//   - 세션 확인의 오류는 없는 것으로 읽지 말 것
+//     - 기록을 쓴 사람에게 기록이 없다고 안내함
+export async function loadVisitScreen(
+  target: VisitTarget,
+): Promise<VisitScreen> {
+  try {
+    const supabase = await createClient()
+    // getSession은 토큰 서명을 검증하지 않음
+    const { data, error } = await supabase.auth.getClaims()
+    const userId = data?.claims.sub
+    if (error) return { kind: 'failed' }
+
+    let visit: VisitRecord | null = null
+    let key: ComplexKey
+    if (target.kind === 'record') {
+      if (!userId) return { kind: 'not_found' }
+      const read = await readVisit(supabase, userId, target.visitId)
+      if (!read.ok) {
+        console.error('임장 기록 읽기 실패:', read.code)
+        return { kind: 'failed' }
+      }
+      if (read.visit === null) return { kind: 'not_found' }
+      visit = read.visit
+      key = { aptSeq: visit.aptSeq, groupId: visit.groupId }
+    } else {
+      key = target.key
+      if (userId) {
+        const found = await findVisitId(supabase, userId, key)
+        if (!found.ok) {
+          console.error('임장 기록 찾기 실패:', found.code)
+          return { kind: 'failed' }
+        }
+        if (found.visitId !== null) {
+          return { kind: 'exists', visitId: found.visitId }
+        }
+      }
+    }
+
+    // 단지와 가격은 공개 데이터라 쿠키 없는 클라이언트로 읽음
+    const publicClient = createPublicClient()
+    const [complex, groups, viewpoint] = await Promise.all([
+      publicClient
+        .from('complex')
+        .select('apt_nm,sgg_cd')
+        .eq('apt_seq', key.aptSeq)
+        .maybeSingle(),
+      getGroupsOfComplexes(publicClient, [key.aptSeq]),
+      userId
+        ? readViewpoint(supabase, userId)
+        : ({ ok: true, viewpoint: null } as const),
+    ])
+    if (complex.error || !groups.ok || !viewpoint.ok) {
+      console.error(
+        '임장 기록 화면 읽기 실패:',
+        complex.error?.code ??
+          (!groups.ok ? groups.code : !viewpoint.ok ? viewpoint.code : ''),
+      )
+      return { kind: 'failed' }
+    }
+    if (complex.data === null) return { kind: 'not_found' }
+
+    const row =
+      key.groupId === null
+        ? undefined
+        : groups.rows.find((each) => complexKey(each) === complexKey(key))
+    const groupFound = key.groupId === null || row !== undefined
+    // 데이터에 없는 표시그룹으로는 새 기록을 시작하지 않음
+    //   - 이미 쓴 기록은 표시그룹이 사라져도 열림
+    if (visit === null && !groupFound) return { kind: 'not_found' }
+
+    return {
+      kind: 'ready',
+      key,
+      aptName: complex.data.apt_nm,
+      sggCd: complex.data.sgg_cd,
+      groupLabel: row?.groupLabel ?? null,
+      groupFound,
+      visit,
+      stored: viewpoint.viewpoint,
+      direction:
+        viewpoint.viewpoint === null
+          ? null
+          : directionOfStored(viewpoint.viewpoint),
+    }
+  } catch (error) {
+    // 오류의 메시지를 기록하지 말 것
+    //   - 깨진 쿠키의 오류에는 토큰 조각이 들어 있음
+    console.error(
+      '임장 기록 화면 읽기 중 예외:',
+      error instanceof Error ? error.name : typeof error,
+    )
+    return { kind: 'failed' }
+  }
+}
