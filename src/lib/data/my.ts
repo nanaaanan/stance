@@ -9,11 +9,8 @@ import {
   type MyCounts,
   type MyItem,
 } from '@/lib/domain/my-list'
-import {
-  diagnoseViewpoint,
-  resolveDirection,
-  type Lean,
-} from '@/lib/domain/viewpoint'
+import type { Lean } from '@/lib/domain/viewpoint'
+import { directionOfStored } from '@/lib/domain/viewpoint-sync'
 import { createPublicClient } from '@/lib/supabase/public'
 import { createClient } from '@/lib/supabase/server'
 import { readBudget, type ReadBudgetResult } from './budget'
@@ -91,7 +88,7 @@ export async function loadMy(policy: CostPolicy): Promise<MyData> {
         : {
             ok: true,
             answered: true,
-            direction: directionOf(viewpoint.viewpoint),
+            direction: directionOfStored(viewpoint.viewpoint),
           }
     if (!entries.ok) return { budget, viewpoint: myViewpoint, list: entries }
 
@@ -114,20 +111,6 @@ export async function loadMy(policy: CostPolicy): Promise<MyData> {
     )
     return failed('exception')
   }
-}
-
-function directionOf(viewpoint: {
-  q1: string
-  q2: string
-  q3: string
-  q4: string
-  chosenDirection: Lean | null
-}): Lean | null {
-  const { chosenDirection, ...answers } = viewpoint
-  const diagnosis = diagnoseViewpoint(answers)
-  return diagnosis === null
-    ? null
-    : resolveDirection(diagnosis, chosenDirection)
 }
 
 // 줄마다 단지 이름과 가격을 붙임

@@ -6,8 +6,10 @@ import { GroupCard } from '@/components/search/group-card'
 import type { District } from '@/lib/config'
 import type { MyRow } from '@/lib/data/my'
 import { detailHref, UNGROUPED_TAB } from '@/lib/domain/complex-detail'
+import { buttonVariants } from '@/components/ui/button'
 import { complexKey } from '@/lib/domain/my-list'
 import { statsFreshness } from '@/lib/domain/search-query'
+import { newVisitHref, visitHref } from '@/lib/domain/visit'
 
 // 줄마다 붙는 표시와 버튼
 //   - 저장을 풀어도 임장 기록이 있으면 줄이 남음
@@ -17,6 +19,23 @@ function RowActions({ row }: { row: MyRow }) {
     <div className="flex flex-wrap items-center gap-2 pt-1">
       {item.visit !== null ? <FactBadge>임장 기록 있음</FactBadge> : null}
       {item.savedAt === null ? <FactBadge>저장 해제</FactBadge> : null}
+      {item.visit !== null ? (
+        <Link
+          href={visitHref(item.visit.id)}
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          기록 보기
+        </Link>
+      ) : item.savedAt !== null &&
+        (item.groupId === null || row.card !== null) ? (
+        // 저장한 표시그룹이 지금 데이터에 없으면 새 기록을 시작하지 않음
+        <Link
+          href={newVisitHref(item)}
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          임장 기록 쓰기
+        </Link>
+      ) : null}
       <SaveButton
         // 다시 받아 온 저장 여부가 달라지면 새로 그림
         //   - 다른 탭에서 풀었을 때 이 버튼만 저장한 상태로 남지 않게 함

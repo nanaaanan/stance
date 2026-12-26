@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { TOTAL_STEPS } from './onboarding'
 import type { OnboardingDraft } from './onboarding-draft'
-import { viewpointAnswersSchema } from './viewpoint'
+import {
+  diagnoseViewpoint,
+  resolveDirection,
+  viewpointAnswersSchema,
+  type Lean,
+} from './viewpoint'
 
 // 서버에 두는 관점
 //   - 네 답이 다 찬 것만 올림
@@ -12,6 +17,16 @@ export const storedViewpointSchema = z.strictObject({
 })
 
 export type StoredViewpoint = z.infer<typeof storedViewpointSchema>
+
+// 서버에 둔 답과 직접 고른 쪽으로 화면이 쓸 관점을 구함
+//   - 직접 골라야 하는데 아직 고르지 않았으면 null
+export function directionOfStored(stored: StoredViewpoint): Lean | null {
+  const { chosenDirection, ...answers } = stored
+  const diagnosis = diagnoseViewpoint(answers)
+  return diagnosis === null
+    ? null
+    : resolveDirection(diagnosis, chosenDirection)
+}
 
 export function storedFromDraft(
   draft: OnboardingDraft | null,
