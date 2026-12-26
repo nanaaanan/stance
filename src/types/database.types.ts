@@ -559,6 +559,39 @@ export type Database = {
           },
         ]
       }
+      saved_complex: {
+        Row: {
+          apt_seq: string
+          created_at: string
+          group_id: string | null
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          apt_seq: string
+          created_at?: string
+          group_id?: string | null
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          apt_seq?: string
+          created_at?: string
+          group_id?: string | null
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_complex_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: false
+            referencedRelation: "complex"
+            referencedColumns: ["apt_seq"]
+          },
+        ]
+      }
       trade: {
         Row: {
           ambiguous_cancel: boolean
@@ -819,6 +852,115 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      user_viewpoint: {
+        Row: {
+          chosen_direction: string | null
+          q1: string
+          q2: string
+          q3: string
+          q4: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chosen_direction?: string | null
+          q1: string
+          q2: string
+          q3: string
+          q4: string
+          user_id?: string
+        }
+        Update: {
+          chosen_direction?: string | null
+          q1?: string
+          q2?: string
+          q3?: string
+          q4?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      visit_record: {
+        Row: {
+          apt_seq: string
+          facing: string | null
+          floor: number | null
+          group_id: string | null
+          id: string
+          jeonse_agent_count: number | null
+          jeonse_listing_count: number | null
+          light_level: string | null
+          memo: string | null
+          nego_manwon: number | null
+          next_action: string | null
+          noise_level: string | null
+          noise_source: string | null
+          slope: string | null
+          snapshot_data: Json
+          stress_answer: string | null
+          user_id: string
+          viewpoint: string
+          viewpoint_same: boolean | null
+          visited_at: string | null
+          weather: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          apt_seq: string
+          facing?: string | null
+          floor?: number | null
+          group_id?: string | null
+          id?: string
+          jeonse_agent_count?: number | null
+          jeonse_listing_count?: number | null
+          light_level?: string | null
+          memo?: string | null
+          nego_manwon?: number | null
+          next_action?: string | null
+          noise_level?: string | null
+          noise_source?: string | null
+          slope?: string | null
+          snapshot_data: Json
+          stress_answer?: string | null
+          user_id?: string
+          viewpoint: string
+          viewpoint_same?: boolean | null
+          visited_at?: string | null
+          weather?: string | null
+        }
+        Update: {
+          apt_seq?: string
+          facing?: string | null
+          floor?: number | null
+          group_id?: string | null
+          id?: string
+          jeonse_agent_count?: number | null
+          jeonse_listing_count?: number | null
+          light_level?: string | null
+          memo?: string | null
+          nego_manwon?: number | null
+          next_action?: string | null
+          noise_level?: string | null
+          noise_source?: string | null
+          slope?: string | null
+          snapshot_data?: Json
+          stress_answer?: string | null
+          user_id?: string
+          viewpoint?: string
+          viewpoint_same?: boolean | null
+          visited_at?: string | null
+          weather?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visit_record_apt_seq_fkey"
+            columns: ["apt_seq"]
+            isOneToOne: false
+            referencedRelation: "complex"
+            referencedColumns: ["apt_seq"]
+          },
+        ]
       }
     }
     Views: {

@@ -29,6 +29,13 @@ export const 저장_실패: Story = {
   },
 }
 
+export const 서버_저장_실패: Story = {
+  args: {
+    viewpoint: { kind: 'set', direction: 'asset' },
+    uploadFailed: true,
+  },
+}
+
 export const 진단_전: Story = {
   args: { viewpoint: { kind: 'none' } },
 }

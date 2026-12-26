@@ -1,12 +1,18 @@
 'use client'
 
-import { Check } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
+import { JourneyPosition } from '@/components/journey-position'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { config, journey } from '@/lib/config'
+import { config } from '@/lib/config'
 import type { BindingConstraint } from '@/lib/domain/budget'
 import { formatManwon } from '@/lib/domain/budget-input'
 import {
@@ -17,11 +23,7 @@ import {
   type BudgetResponse,
 } from '@/lib/domain/budget-request'
 import { calculateAcquisitionCost } from '@/lib/domain/cost'
-import {
-  STANCE_STEP_KEYS,
-  locateJourney,
-  type StanceStepKey,
-} from '@/lib/domain/journey'
+import { locateJourney, type StanceStepKey } from '@/lib/domain/journey'
 import { TOTAL_STEPS, stepHref } from '@/lib/domain/onboarding'
 import { firstIncompleteStep } from '@/lib/domain/onboarding-draft'
 import {
@@ -31,6 +33,7 @@ import {
   type Lean,
   type ViewpointDiagnosis,
 } from '@/lib/domain/viewpoint'
+import { uploadViewpoint } from '@/components/viewpoint-upload'
 import { writeDraft } from './draft-storage'
 import {
   useBudgetOutcome,
@@ -97,6 +100,27 @@ export function ResultView({ preview }: { preview: ReactNode }) {
     previousDirection.current = direction
   }, [direction])
 
+  // 관점을 서버에도 둠
+  //   - 임장 기록이 서버의 관점으로 만들어짐
+  //   - 결과가 보일 때와 관점을 직접 고를 때 올림
+  //   - 이미 올린 값이면 요청하지 않음
+  const [uploadFailed, setUploadFailed] = useState(false)
+  const { q1, q2, q3, q4 } = viewpoint
+  useEffect(() => {
+    if (!shown) return
+    let stale = false
+    void uploadViewpoint({
+      step: TOTAL_STEPS,
+      viewpoint: { q1, q2, q3, q4 },
+      chosenDirection,
+    }).then((uploaded) => {
+      if (!stale) setUploadFailed(uploaded === 'failed')
+    })
+    return () => {
+      stale = true
+    }
+  }, [shown, q1, q2, q3, q4, chosenDirection])
+
   if (diagnosis === null || request === null || result === null) {
     return null
   }
@@ -121,6 +145,12 @@ export function ResultView({ preview }: { preview: ReactNode }) {
         headingRef={viewpointRef}
         onChoose={choose}
       />
+      {uploadFailed ? (
+        <p role="alert" className="text-sm">
+          관점을 서버에 저장하지 못했습니다. 다른 기기에서는 이 관점이 보이지
+          않습니다.
+        </p>
+      ) : null}
       {result.loanManwon > 0 ? (
         <BudgetSection request={request} result={result} />
       ) : (
@@ -358,10 +388,6 @@ function NoLoanSection({
   )
 }
 
-const STEP_NAMES = Object.fromEntries(
-  journey.steps.map((step) => [step.key, step.name]),
-)
-
 const CONSTRAINT_LABELS: Record<BindingConstraint, string> = {
   ltv: 'LTV 제약',
   first_home_ltv: '생애최초 LTV 제약',
@@ -398,50 +424,15 @@ function JourneySection({
   }
 
   return (
-    <section
-      aria-labelledby="result-journey"
-      className="flex flex-col gap-4 border-y py-5"
+    <JourneyPosition
+      headingId="result-journey"
+      position={position}
+      details={details}
     >
-      <h2 id="result-journey" className="sr-only">
-        지금 위치
-      </h2>
-      {/* role="list"를 지우지 말 것
-          - Tailwind 기본 스타일이 list-style을 없앰
-          - Safari의 VoiceOver는 list-style이 없는 목록을 목록으로 읽지 않음 */}
-      <ol role="list" className="grid grid-cols-4 gap-2 text-center text-sm">
-        {STANCE_STEP_KEYS.map((key, index) => {
-          const isCurrent = position.current === key
-          const isDone = position.done[key]
-          return (
-            <li
-              key={key}
-              aria-current={isCurrent ? 'step' : undefined}
-              className="flex flex-col items-center gap-1"
-            >
-              <span
-                className={
-                  isCurrent
-                    ? 'flex size-7 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground'
-                    : 'flex size-7 items-center justify-center rounded-full border text-muted-foreground'
-                }
-              >
-                {isDone ? <Check aria-hidden className="size-4" /> : index + 1}
-              </span>
-              <span className={isCurrent ? 'font-semibold' : undefined}>
-                {STEP_NAMES[key]}
-                {isDone ? <span className="sr-only"> 완료</span> : null}
-              </span>
-              <span className="min-h-5 text-xs text-muted-foreground">
-                {isCurrent ? '지금 여기' : (details[key] ?? '')}
-              </span>
-            </li>
-          )
-        })}
-      </ol>
       {position.current === null ? null : (
         <p className="text-sm">다음: {NEXT_ACTIONS[position.current]}</p>
       )}
-    </section>
+    </JourneyPosition>
   )
 }
 

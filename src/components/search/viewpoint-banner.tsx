@@ -1,9 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { writeDraft } from '@/components/onboarding/draft-storage'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { writeDraft } from '@/components/onboarding/draft-storage'
 import { Button } from '@/components/ui/button'
+import { ViewpointSync } from '@/components/viewpoint-sync'
+import { uploadViewpoint } from '@/components/viewpoint-upload'
 import {
   parseDraft,
   withDirection,
@@ -14,9 +17,17 @@ import { DRAFT_CHANGE_EVENT, readDraftRaw, useViewpoint } from './use-viewpoint'
 
 const OTHER: Record<Lean, Lean> = { residence: 'asset', asset: 'residence' }
 
-export function ViewpointBanner() {
+export function ViewpointBanner({
+  refreshOnChange = false,
+}: {
+  // 서버가 그린 화면이 관점을 쓰면 true
+  //   - 관점이 서버에 올라간 뒤 화면을 다시 받아 옴
+  refreshOnChange?: boolean
+}) {
+  const router = useRouter()
   const state = useViewpoint()
   const [saveFailed, setSaveFailed] = useState(false)
+  const [uploadFailed, setUploadFailed] = useState(false)
 
   if (!state.read) {
     return <div className="h-[58px] rounded-lg border" aria-hidden />
@@ -24,29 +35,43 @@ export function ViewpointBanner() {
   const { draft } = state
 
   return (
-    <ViewpointBannerView
-      viewpoint={state.viewpoint}
-      saveFailed={saveFailed}
-      onSwitch={(direction) => {
-        if (draft === null) return
-        writeDraft(withDirection(draft, direction))
-        // writeDraft는 쓰기 실패를 알리지 않아 다시 읽어 확인
-        //   - 저장소가 가득 찼거나 막혀 있으면 값이 그대로 남음
-        const written = parseDraft(readDraftRaw())
-        setSaveFailed(written?.chosenDirection !== direction)
-        window.dispatchEvent(new Event(DRAFT_CHANGE_EVENT))
-      }}
-    />
+    <>
+      <ViewpointSync refreshOnUpload={refreshOnChange} />
+      <ViewpointBannerView
+        viewpoint={state.viewpoint}
+        saveFailed={saveFailed}
+        uploadFailed={uploadFailed}
+        onSwitch={(direction) => {
+          if (draft === null) return
+          writeDraft(withDirection(draft, direction))
+          // writeDraft는 쓰기 실패를 알리지 않아 다시 읽어 확인
+          //   - 저장소가 가득 찼거나 막혀 있으면 값이 그대로 남음
+          const written = parseDraft(readDraftRaw())
+          const stored = written?.chosenDirection === direction
+          setSaveFailed(!stored)
+          window.dispatchEvent(new Event(DRAFT_CHANGE_EVENT))
+          if (!stored) return
+          // 브라우저에 쓴 값을 서버에도 올림
+          //   - 다음에 화면을 열면 서버 값을 따르므로 실패를 알려야 함
+          void uploadViewpoint(written).then((result) => {
+            setUploadFailed(result === 'failed')
+            if (result === 'ok' && refreshOnChange) router.refresh()
+          })
+        }}
+      />
+    </>
   )
 }
 
 export function ViewpointBannerView({
   viewpoint,
   saveFailed = false,
+  uploadFailed = false,
   onSwitch,
 }: {
   viewpoint: SavedViewpoint
   saveFailed?: boolean
+  uploadFailed?: boolean
   onSwitch: (direction: Lean) => void
 }) {
   return (
@@ -96,6 +121,12 @@ export function ViewpointBannerView({
       {saveFailed ? (
         <p role="alert" className="w-full text-sm">
           브라우저에 관점을 저장하지 못했습니다.
+        </p>
+      ) : null}
+      {uploadFailed ? (
+        <p role="alert" className="w-full text-sm">
+          바꾼 관점을 서버에 저장하지 못했습니다. 화면을 다시 열면 이전 관점으로
+          보일 수 있습니다.
         </p>
       ) : null}
     </section>

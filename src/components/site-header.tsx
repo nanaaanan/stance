@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 const NAV_ITEMS = [
   { href: '/search', label: '검색', ready: true },
-  { href: '/my', label: '저장한 단지', ready: false },
+  { href: '/my', label: '저장한 단지', ready: true },
 ] as const
 
 export function SiteHeader() {

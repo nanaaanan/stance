@@ -33,6 +33,7 @@ import {
 import { ensureAnonymousSession } from '@/lib/supabase/anonymous-session'
 import { AmountField } from './amount-field'
 import { CashReach } from './cash-reach'
+import { uploadViewpoint } from '@/components/viewpoint-upload'
 import { writeDraft } from './draft-storage'
 import {
   useBudgetOutcome,
@@ -82,7 +83,11 @@ export function StepQuestion({ step }: { step: number }) {
   const { q1, q2, q3, q4 } = viewpoint
   useEffect(() => {
     if (ready && !blocked && (q1 || q2 || q3 || q4)) {
-      writeDraft({ step, viewpoint: { q1, q2, q3, q4 }, chosenDirection })
+      const draft = { step, viewpoint: { q1, q2, q3, q4 }, chosenDirection }
+      writeDraft(draft)
+      // 네 답이 다 찬 뒤로는 서버에도 올림
+      //   - 실패는 결과 화면이 다시 올리면서 알림
+      void uploadViewpoint(draft)
     }
   }, [ready, blocked, step, q1, q2, q3, q4, chosenDirection])
 

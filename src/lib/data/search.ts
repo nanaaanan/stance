@@ -44,6 +44,53 @@ export type SearchGroupsResult =
 const COLUMNS =
   'apt_seq,apt_nm,sgg_cd,group_id,group_label,min_area,max_area,valid_count,min_price,max_price,last_valid_ym,excluded_direct,ungrouped_valid_count,window_end_ym' as const
 
+type ViewRow = Pick<
+  Database['public']['Views']['search_group_view']['Row'],
+  | 'apt_seq'
+  | 'apt_nm'
+  | 'sgg_cd'
+  | 'group_id'
+  | 'group_label'
+  | 'min_area'
+  | 'max_area'
+  | 'valid_count'
+  | 'min_price'
+  | 'max_price'
+  | 'last_valid_ym'
+  | 'excluded_direct'
+  | 'ungrouped_valid_count'
+  | 'window_end_ym'
+>
+
+// 뷰의 칸은 타입에서 전부 nullable
+//   - 단지의 세 칸은 실제로는 항상 있음
+//   - 하나라도 비면 null
+function toRows(data: readonly ViewRow[]): SearchGroupRow[] | null {
+  const rows: SearchGroupRow[] = []
+  for (const row of data) {
+    if (row.apt_seq === null || row.apt_nm === null || row.sgg_cd === null) {
+      return null
+    }
+    rows.push({
+      aptSeq: row.apt_seq,
+      aptName: row.apt_nm,
+      sggCd: row.sgg_cd,
+      groupId: row.group_id,
+      groupLabel: row.group_label,
+      minAreaM2: row.min_area,
+      maxAreaM2: row.max_area,
+      validCount: row.valid_count,
+      minPriceManwon: row.min_price,
+      maxPriceManwon: row.max_price,
+      lastValidYm: row.last_valid_ym,
+      excludedDirect: row.excluded_direct,
+      ungroupedValidCount: row.ungrouped_valid_count,
+      statsWindowEndYm: row.window_end_ym,
+    })
+  }
+  return rows
+}
+
 type ViewFilter<T> = {
   or(expression: string): T
   eq(column: string, value: string | number): T
@@ -101,31 +148,33 @@ export async function searchGroups(
   // 건수가 빠진 응답을 0건으로 읽지 않음
   if (count === null) return { ok: false, code: 'no_count' }
 
-  const rows: SearchGroupRow[] = []
-  for (const row of data) {
-    // 뷰의 칸은 타입에서 전부 nullable
-    //   - 단지의 세 칸은 실제로는 항상 있음
-    if (row.apt_seq === null || row.apt_nm === null || row.sgg_cd === null) {
-      return { ok: false, code: 'bad_row' }
-    }
-    rows.push({
-      aptSeq: row.apt_seq,
-      aptName: row.apt_nm,
-      sggCd: row.sgg_cd,
-      groupId: row.group_id,
-      groupLabel: row.group_label,
-      minAreaM2: row.min_area,
-      maxAreaM2: row.max_area,
-      validCount: row.valid_count,
-      minPriceManwon: row.min_price,
-      maxPriceManwon: row.max_price,
-      lastValidYm: row.last_valid_ym,
-      excludedDirect: row.excluded_direct,
-      ungroupedValidCount: row.ungrouped_valid_count,
-      statsWindowEndYm: row.window_end_ym,
-    })
-  }
+  const rows = toRows(data)
+  if (rows === null) return { ok: false, code: 'bad_row' }
   return { ok: true, rows, total: count }
+}
+
+export type ComplexGroupsResult =
+  { ok: true; rows: SearchGroupRow[] } | { ok: false; code: string }
+
+// 단지 여러 곳의 줄 전부
+//   - 저장 목록이 검색 목록과 같은 가격, 같은 건수를 보이게 같은 뷰를 읽음
+//   - 단지 번호가 없으면 요청하지 않음
+export async function getGroupsOfComplexes(
+  supabase: SupabaseClient<Database>,
+  aptSeqs: readonly string[],
+): Promise<ComplexGroupsResult> {
+  if (aptSeqs.length === 0) return { ok: true, rows: [] }
+  const { data, count, error } = await supabase
+    .from('search_group_view')
+    .select(COLUMNS, { count: 'exact' })
+    .in('apt_seq', [...aptSeqs])
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  // API가 한 요청에 주는 행 수에 걸려 잘린 응답을 전부로 읽지 않음
+  //   - 빠진 줄이 데이터에 없는 평형으로 보임
+  if (count === null) return { ok: false, code: 'no_count' }
+  if (count > data.length) return { ok: false, code: 'truncated' }
+  const rows = toRows(data)
+  return rows === null ? { ok: false, code: 'bad_row' } : { ok: true, rows }
 }
 
 export type CountGroupsResult =

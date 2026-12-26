@@ -79,6 +79,7 @@ export function TradeList({
   asOf,
   reportDeadlineDays,
   summary,
+  actions,
 }: {
   aptSeq: string
   tabs: AreaTab[]
@@ -95,6 +96,7 @@ export function TradeList({
   // 고른 평형의 요약
   //   - 탭 바로 아래에 두어 어느 평형의 값인지 알게 함
   summary?: ReactNode
+  actions?: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -128,6 +130,8 @@ export function TradeList({
           어느 평형으로도 묶지 못한 면적의 거래입니다.
         </p>
       ) : null}
+
+      {actions}
 
       {summary}
 

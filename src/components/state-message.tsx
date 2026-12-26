@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 type StateMessageProps = {
   title: string
   description: string
-  heading?: 'h1' | 'h2'
+  heading?: 'h1' | 'h2' | 'h3'
   children?: ReactNode
 }
 
