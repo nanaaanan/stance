@@ -47,7 +47,7 @@
 | 자격증명 노출 경로 | 시크릿은 `env`로만 전달. 명령줄 인자는 러너의 프로세스 목록에 보임 |
 | 중복 실행 방지 | Actions `concurrency` 그룹. PostgREST는 요청 하나가 세션 하나여서 advisory lock이 응답과 함께 풀림 |
 | 정책 게이트 | Semgrep을 건전성 검사와 게이트 두 명령으로 나눠 실행. 한 줄로 합치면 `--severity=ERROR`가 `--strict`를 무력화함 |
-| 불변 배포 | Vercel이 커밋마다 배포를 따로 만듦. 앱은 되돌릴 수 있어도 스키마는 되돌아가지 않아 마이그레이션을 확장과 축소로 나눔 |
+| 불변 배포와 롤백 | Vercel이 커밋마다 배포를 따로 만들어, 이전 배포로 되돌리는 데 몇 초면 됨. 되돌아가는 것은 앱뿐이고 실행된 마이그레이션, 적재된 데이터, 봇 커밋은 그대로여서 마이그레이션을 확장과 축소로 나눔 |
 | 인프라를 코드로 | [supabase/migrations](supabase/migrations)의 SQL과 [.github/workflows](.github/workflows)의 YAML |
 | 측정으로 결정 | 매일 도는 수집의 실행 시간을 재고, 실행 시간 한도가 있는 요청 기반 함수를 기각 ([ADR 003](docs/decisions/003-actions-for-collection-batch.md)) |
 
