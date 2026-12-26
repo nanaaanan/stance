@@ -9,18 +9,21 @@ export type ComplexKey = { aptSeq: string; groupId: string | null }
 export const NEXT_ACTIONS = ['revisit', 'keep', 'drop'] as const
 export type NextAction = (typeof NEXT_ACTIONS)[number]
 
-export type SavedEntry = ComplexKey & { savedAt: string }
+export type SavedEntry = ComplexKey & { savedAt: string; isExample: boolean }
 export type VisitEntry = ComplexKey & {
   visitId: string
   nextAction: NextAction | null
+  isExample: boolean
 }
 
 // 저장 목록의 한 줄
 //   - savedAt이 null이면 저장은 풀었고 임장 기록만 남은 곳
 //   - 둘 다 없는 줄은 만들지 않음
+//   - example은 저장이나 기록 중 하나라도 체험용으로 넣은 것일 때 true
 export type MyItem = ComplexKey & {
   savedAt: string | null
   visit: { id: string; nextAction: NextAction | null } | null
+  example: boolean
 }
 
 // 저장 요청의 본문
@@ -51,6 +54,7 @@ export function mergeMyItems(
       groupId: entry.groupId,
       savedAt: entry.savedAt,
       visit: null,
+      example: entry.isExample,
     })
   }
   for (const entry of visits) {
@@ -63,9 +67,11 @@ export function mergeMyItems(
         groupId: entry.groupId,
         savedAt: null,
         visit,
+        example: entry.isExample,
       })
     } else {
       item.visit = visit
+      item.example = item.example || entry.isExample
     }
   }
   return [...items.values()]

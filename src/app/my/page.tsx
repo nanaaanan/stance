@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { connection } from 'next/server'
 import { BudgetUnsetNote } from '@/components/data-state/budget-unset-note'
 import { JourneyPosition } from '@/components/journey-position'
+import { DemoSeedButton, ExampleNotice } from '@/components/my/demo-seed'
 import { MyList } from '@/components/my/my-list'
 import { OutsideSteps } from '@/components/my/outside-steps'
 import { ViewpointBanner } from '@/components/search/viewpoint-banner'
@@ -137,9 +138,12 @@ export default async function MyPage() {
             description="검색에서 단지를 열고 저장하면 여기에 모입니다."
             heading="h3"
           >
-            <Link href="/search" className={buttonVariants()}>
-              단지 검색하기
-            </Link>
+            <div className="flex flex-col items-center gap-4">
+              <Link href="/search" className={buttonVariants()}>
+                단지 검색하기
+              </Link>
+              <DemoSeedButton />
+            </div>
           </StateMessage>
         ) : (
           <>
@@ -149,6 +153,9 @@ export default async function MyPage() {
               </p>
             ) : data.budget.budget === null ? (
               <BudgetUnsetNote />
+            ) : null}
+            {data.list.rows.some((row) => row.item.example) ? (
+              <ExampleNotice />
             ) : null}
             <MyList
               rows={data.list.rows}

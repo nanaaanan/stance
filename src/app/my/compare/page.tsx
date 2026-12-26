@@ -70,6 +70,7 @@ function ColumnHead({ item }: { item: CompareItem }) {
           {districtName ?? item.sggCd}
           {item.groupLabel !== null ? `, 전용 ${item.groupLabel}㎡` : null}
         </span>
+        {visit.isExample ? <FactBadge>예시</FactBadge> : null}
         <FactBadge>{`${LEAN_LABELS[visit.answers.viewpoint]} 관점`}</FactBadge>
         <Link
           href={visitHref(visit.id)}
@@ -189,6 +190,12 @@ export default async function ComparePage({ searchParams }: Props) {
         ) : null}
         {!screen.budgetFailed && items[0].now.budget === null ? (
           <BudgetUnsetNote />
+        ) : null}
+        {items.some((item) => item.visit.isExample) ? (
+          <p className="text-sm text-muted-foreground">
+            예시 표시가 붙은 열은 체험용으로 넣은 기록입니다. 실제 방문 내용이
+            아닙니다.
+          </p>
         ) : null}
         {/* 좁은 화면에서는 표만 옆으로 밀어 봄
             - tabIndex를 지우지 말 것
