@@ -173,20 +173,43 @@ describe('assessStress', () => {
 })
 
 describe('limitAnswerSentence', () => {
+  const format = (manwon: number) => `${manwon}만원`
+
   it('구조가 바뀌면 앞뒤 이름을 넣음', () => {
     const result = loan(
       assessStress(input({ existingDebtManwon: 400 }), POLICY, SCENARIO),
     )
-    expect(limitAnswerSentence(result)).toBe(
+    expect(limitAnswerSentence(result, format)).toBe(
       "처음에 '한도까지 쓰더라도'라고 답하셨습니다. 그 조건에서 상환 구조가 원리금 감당에서 이자만 감당으로 바뀝니다.",
     )
   })
 
-  it('그대로면 그대로라고 알림', () => {
+  it('그대로면 매달 더 갚는 돈을 먼저 말함', () => {
     const result = loan(assessStress(input({}), POLICY, SCENARIO))
     expect(result.stressed.structure).toBe('covers_all')
-    expect(limitAnswerSentence(result)).toBe(
-      "처음에 '한도까지 쓰더라도'라고 답하셨습니다. 그 조건에서도 상환 구조는 원리금 감당 그대로입니다.",
+    const more = result.stressed.monthlyManwon - result.now.monthlyManwon
+    expect(more).toBe(65)
+    expect(limitAnswerSentence(result, format)).toBe(
+      "처음에 '한도까지 쓰더라도'라고 답하셨습니다. 그 조건에서 매달 65만원을 더 갚게 됩니다. 상환 구조는 원리금 감당 그대로입니다.",
+    )
+  })
+
+  it('이자도 부족한 채 그대로면 그 이름으로 알림', () => {
+    const result = loan(
+      assessStress(input({ incomeManwon: 0 }), POLICY, SCENARIO),
+    )
+    expect(result.now.structure).toBe('covers_none')
+    expect(limitAnswerSentence(result, format)).toBe(
+      "처음에 '한도까지 쓰더라도'라고 답하셨습니다. 그 조건에서 매달 65만원을 더 갚게 됩니다. 상환 구조는 이자도 부족 그대로입니다.",
+    )
+  })
+
+  it('더 갚는 돈이 1만원이 안 되면 0원이라고 쓰지 않음', () => {
+    const tiny = loan(
+      assessStress(input({ cashManwon: 103999 }), POLICY, SCENARIO),
+    )
+    expect(limitAnswerSentence(tiny, format)).toBe(
+      "처음에 '한도까지 쓰더라도'라고 답하셨습니다. 그 조건에서 매달 1만원 미만을 더 갚게 됩니다. 상환 구조는 원리금 감당 그대로입니다.",
     )
   })
 })
