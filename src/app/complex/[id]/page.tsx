@@ -9,6 +9,7 @@ import {
   type BudgetState,
 } from '@/components/complex/group-summary'
 import { Indicators, type NearestState } from '@/components/complex/indicators'
+import { SaveButton } from '@/components/complex/save-button'
 import {
   StressCard,
   type StressBasis,
@@ -28,6 +29,7 @@ import {
 import { countGroups, isGroupWithin } from '@/lib/data/search'
 import { loadDataAsOf } from '@/lib/data/search-list'
 import { readSessionBudget } from '@/lib/data/session-budget'
+import { readSessionSaved } from '@/lib/data/session-saved'
 import { priceCeilings } from '@/lib/domain/affordability'
 import {
   approvalYear,
@@ -229,12 +231,22 @@ export default async function ComplexPage({ params, searchParams }: Props) {
   )
 
   // 지표는 최근 1년 전체를 세어야 해서 보이는 쪽수보다 넓게 읽음
-  const trades = await getComplexTrades(supabase, {
+  // 저장하는 단위는 단지와 표시그룹
+  //   - 그 밖의 면적 탭과 탭이 없는 단지는 표시그룹 없이 단지만 저장
+  const saveTarget = {
     aptSeq,
-    filter: active === null ? null : tabFilter(active),
-    limit: INDICATOR_TRADE_LIMIT,
-  })
+    groupId: active?.kind === 'group' ? active.id : null,
+  }
+  const [trades, savedState] = await Promise.all([
+    getComplexTrades(supabase, {
+      aptSeq,
+      filter: active === null ? null : tabFilter(active),
+      limit: INDICATOR_TRADE_LIMIT,
+    }),
+    readSessionSaved(saveTarget),
+  ])
   if (!trades.ok) console.error('거래 읽기 실패:', trades.code)
+  if (!savedState.ok) console.error('저장 여부 읽기 실패:', savedState.code)
 
   const asOfIso = asOf.ok ? asOf.asOf : null
   const districtName =
@@ -417,6 +429,19 @@ export default async function ComplexPage({ params, searchParams }: Props) {
             pages={detail.pages}
             asOf={asOfIso}
             reportDeadlineDays={REPORT_DEADLINE_DAYS}
+            actions={
+              <SaveButton
+                key={`${saveTarget.aptSeq}|${saveTarget.groupId ?? ''}`}
+                target={saveTarget}
+                initialSaved={savedState.ok ? savedState.saved : null}
+                saveLabel={
+                  active?.kind === 'group'
+                    ? `${tabName(active)} 저장`
+                    : '단지 저장'
+                }
+                showListLink
+              />
+            }
             summary={
               summary !== null ? (
                 <GroupSummaryView

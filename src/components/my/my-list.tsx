@@ -1,0 +1,121 @@
+import Link from 'next/link'
+import { SaveButton } from '@/components/complex/save-button'
+import { FactBadge } from '@/components/data-state/fact-badge'
+import { MissingValue } from '@/components/data-state/missing-value'
+import { GroupCard } from '@/components/search/group-card'
+import type { District } from '@/lib/config'
+import type { MyRow } from '@/lib/data/my'
+import { detailHref, UNGROUPED_TAB } from '@/lib/domain/complex-detail'
+import { complexKey } from '@/lib/domain/my-list'
+import { statsFreshness } from '@/lib/domain/search-query'
+
+// 줄마다 붙는 표시와 버튼
+//   - 저장을 풀어도 임장 기록이 있으면 줄이 남음
+function RowActions({ row }: { row: MyRow }) {
+  const { item } = row
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-1">
+      {item.visit !== null ? <FactBadge>임장 기록 있음</FactBadge> : null}
+      {item.savedAt === null ? <FactBadge>저장 해제</FactBadge> : null}
+      <SaveButton
+        // 다시 받아 온 저장 여부가 달라지면 새로 그림
+        //   - 다른 탭에서 풀었을 때 이 버튼만 저장한 상태로 남지 않게 함
+        key={String(item.savedAt !== null)}
+        target={{ aptSeq: item.aptSeq, groupId: item.groupId }}
+        initialSaved={item.savedAt !== null}
+        saveLabel={item.savedAt === null ? '다시 저장' : '저장'}
+        refreshOnChange
+      />
+    </div>
+  )
+}
+
+function PlainCard({
+  row,
+  districtName,
+}: {
+  row: MyRow
+  districtName: string | null
+}) {
+  const { item } = row
+  return (
+    <li className="relative flex flex-col gap-2 rounded-lg border p-4">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h3 className="truncate text-base font-semibold">
+          <Link
+            href={detailHref(item.aptSeq, {
+              // 표시그룹 없이 저장한 곳은 그 밖의 면적 탭으로 보냄
+              //   - 그 탭의 저장 버튼이 이 줄과 같은 곳을 가리킴
+              tab: item.groupId ?? UNGROUPED_TAB,
+              pages: 1,
+            })}
+            className="underline-offset-4 after:absolute after:inset-0 hover:underline"
+          >
+            {row.aptName}
+          </Link>
+        </h3>
+        <p className="text-sm text-muted-foreground">
+          {districtName ?? row.sggCd}
+        </p>
+      </div>
+      <MissingValue
+        reason={
+          item.groupId === null
+            ? '평형을 정하지 않고 저장한 단지라 가격 범위를 계산하지 않았습니다.'
+            : '저장한 평형이 지금 데이터에 없습니다.'
+        }
+      />
+      <div className="relative z-10">
+        <RowActions row={row} />
+      </div>
+    </li>
+  )
+}
+
+export function MyList({
+  rows,
+  districts,
+  now,
+}: {
+  rows: MyRow[]
+  districts: readonly District[]
+  now: Date
+}) {
+  const districtNames = new Map(districts.map((d) => [d.code, d.name]))
+  const stale = rows.some(
+    (row) =>
+      row.card !== null &&
+      statsFreshness(row.card.row.statsWindowEndYm, now) === 'stale',
+  )
+  return (
+    <div className="flex flex-col gap-3">
+      {stale ? (
+        <p className="rounded-md bg-muted px-3 py-2 text-sm">
+          가격과 거래건수는 지난 갱신 때의 값입니다. 이번 달 갱신이 아직
+          반영되지 않았습니다.
+        </p>
+      ) : null}
+      {/* role="list"를 지우지 말 것
+          - Tailwind 기본 스타일이 list-style을 없앰
+          - Safari의 VoiceOver는 list-style이 없는 목록을 목록으로 읽지 않음 */}
+      <ul role="list" className="flex flex-col gap-3">
+        {rows.map((row) => {
+          const districtName = districtNames.get(row.sggCd) ?? null
+          const key = complexKey(row.item)
+          return row.card !== null ? (
+            <GroupCard
+              key={key}
+              card={row.card}
+              districtName={districtName}
+              titleAs="h3"
+            >
+              <RowActions row={row} />
+            </GroupCard>
+          ) : (
+            <PlainCard key={key} row={row} districtName={districtName} />
+          )
+        })}
+      </ul>
+    </div>
+  )
+}

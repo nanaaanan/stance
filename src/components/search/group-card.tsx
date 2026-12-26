@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { FactBadge } from '@/components/data-state/fact-badge'
 import { MissingValue } from '@/components/data-state/missing-value'
 import { StateNote } from '@/components/data-state/state-note'
@@ -20,11 +21,13 @@ export function GroupCard({
   card,
   districtName,
   titleAs: Title = 'h4',
+  children,
 }: {
   card: ListCard
   districtName: string | null
   // 카드를 감싼 구역의 제목 바로 아래 단계
   titleAs?: 'h3' | 'h4'
+  children?: ReactNode
 }) {
   const { row, verdict, alternatives } = card
   const hasPrice =
@@ -115,6 +118,9 @@ export function GroupCard({
           state={{ kind: 'direct_excluded', count: row.excludedDirect }}
         />
       ) : null}
+
+      {/* 카드 전체를 덮은 단지 링크 위로 올림 */}
+      {children ? <div className="relative z-10">{children}</div> : null}
     </li>
   )
 }
