@@ -34,6 +34,26 @@ export type VisitRecord = ComplexKey & {
   snapshot: VisitSnapshot | null
 }
 
+type VisitRow = Parameters<typeof answersFromRow>[0] & {
+  id: string
+  apt_seq: string
+  group_id: string | null
+  snapshot_data: unknown
+}
+
+// 답이 읽을 수 없는 모양이면 null
+function toRecord(row: VisitRow): VisitRecord | null {
+  const answers = answersFromRow(row)
+  if (answers === null) return null
+  return {
+    id: row.id,
+    aptSeq: row.apt_seq,
+    groupId: row.group_id,
+    answers,
+    snapshot: snapshotSchema.safeParse(row.snapshot_data).data ?? null,
+  }
+}
+
 export type ReadVisitResult =
   { ok: true; visit: VisitRecord | null } | { ok: false; code: string }
 
@@ -55,18 +75,37 @@ export async function readVisit(
     .maybeSingle()
   if (error) return { ok: false, code: error.code || 'no_code' }
   if (data === null) return { ok: true, visit: null }
-  const answers = answersFromRow(data)
-  if (answers === null) return { ok: false, code: 'bad_row' }
-  return {
-    ok: true,
-    visit: {
-      id: data.id,
-      aptSeq: data.apt_seq,
-      groupId: data.group_id,
-      answers,
-      snapshot: snapshotSchema.safeParse(data.snapshot_data).data ?? null,
-    },
+  const visit = toRecord(data)
+  return visit === null ? { ok: false, code: 'bad_row' } : { ok: true, visit }
+}
+
+export type ReadVisitsResult =
+  { ok: true; visits: VisitRecord[] | null } | { ok: false; code: string }
+
+// 기록 여럿을 받은 id의 순서대로
+//   - 하나라도 없거나 남의 기록이면 visits가 null
+//     - 일부만 돌려주면 어느 id가 남의 기록인지 드러남
+export async function readVisits(
+  supabase: Client,
+  userId: string,
+  visitIds: readonly string[],
+): Promise<ReadVisitsResult> {
+  const { data, error } = await supabase
+    .from('visit_record')
+    .select(ANSWER_COLUMNS)
+    .eq('user_id', userId)
+    .in('id', visitIds)
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  const byId = new Map(data.map((row) => [row.id, row]))
+  const visits: VisitRecord[] = []
+  for (const id of visitIds) {
+    const row = byId.get(id)
+    if (row === undefined) return { ok: true, visits: null }
+    const visit = toRecord(row)
+    if (visit === null) return { ok: false, code: 'bad_row' }
+    visits.push(visit)
   }
+  return { ok: true, visits }
 }
 
 export type FindVisitResult =

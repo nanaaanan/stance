@@ -10,15 +10,30 @@ import { buttonVariants } from '@/components/ui/button'
 import { complexKey } from '@/lib/domain/my-list'
 import { statsFreshness } from '@/lib/domain/search-query'
 import { newVisitHref, visitHref } from '@/lib/domain/visit'
+import { COMPARE_MIN, COMPARE_PARAM } from '@/lib/domain/visit-compare'
+import { COMPARE_FORM_ID, CompareForm } from './compare-form'
 
 // 줄마다 붙는 표시와 버튼
 //   - 저장을 풀어도 임장 기록이 있으면 줄이 남음
-function RowActions({ row }: { row: MyRow }) {
+function RowActions({ row, comparable }: { row: MyRow; comparable: boolean }) {
   const { item } = row
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
       {item.visit !== null ? <FactBadge>임장 기록 있음</FactBadge> : null}
       {item.savedAt === null ? <FactBadge>저장 해제</FactBadge> : null}
+      {item.visit !== null && comparable ? (
+        <label className="tap-area flex items-center gap-1.5 text-sm">
+          <input
+            type="checkbox"
+            name={COMPARE_PARAM}
+            value={item.visit.id}
+            form={COMPARE_FORM_ID}
+            className="size-4"
+          />
+          <span className="sr-only">{row.aptName}</span>
+          비교에 넣기
+        </label>
+      ) : null}
       {item.visit !== null ? (
         <Link
           href={visitHref(item.visit.id)}
@@ -52,9 +67,11 @@ function RowActions({ row }: { row: MyRow }) {
 function PlainCard({
   row,
   districtName,
+  comparable,
 }: {
   row: MyRow
   districtName: string | null
+  comparable: boolean
 }) {
   const { item } = row
   return (
@@ -85,7 +102,7 @@ function PlainCard({
         }
       />
       <div className="relative z-10">
-        <RowActions row={row} />
+        <RowActions row={row} comparable={comparable} />
       </div>
     </li>
   )
@@ -106,8 +123,11 @@ export function MyList({
       row.card !== null &&
       statsFreshness(row.card.row.statsWindowEndYm, now) === 'stale',
   )
+  const comparable =
+    rows.filter((row) => row.item.visit !== null).length >= COMPARE_MIN
   return (
     <div className="flex flex-col gap-3">
+      {comparable ? <CompareForm /> : null}
       {stale ? (
         <p className="rounded-md bg-muted px-3 py-2 text-sm">
           가격과 거래건수는 지난 갱신 때의 값입니다. 이번 달 갱신이 아직
@@ -128,10 +148,15 @@ export function MyList({
               districtName={districtName}
               titleAs="h3"
             >
-              <RowActions row={row} />
+              <RowActions row={row} comparable={comparable} />
             </GroupCard>
           ) : (
-            <PlainCard key={key} row={row} districtName={districtName} />
+            <PlainCard
+              key={key}
+              row={row}
+              districtName={districtName}
+              comparable={comparable}
+            />
           )
         })}
       </ul>

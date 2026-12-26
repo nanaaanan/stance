@@ -33,7 +33,7 @@ function hasRange(
   return price.min_manwon !== null && price.max_manwon !== null
 }
 
-function rangeCell(price: VisitSnapshot['price']): ContrastCell {
+export function rangeCell(price: VisitSnapshot['price']): ContrastCell {
   if (hasRange(price)) {
     return price.min_manwon === price.max_manwon
       ? { text: formatManwon(price.min_manwon) }
@@ -73,7 +73,7 @@ function budgetCell(snapshot: VisitSnapshot, side: Side): ContrastCell {
   }
 }
 
-function verdictCell(snapshot: VisitSnapshot): ContrastCell {
+export function verdictCell(snapshot: VisitSnapshot): ContrastCell {
   const { verdict } = snapshot
   if (verdict === null) {
     return {
