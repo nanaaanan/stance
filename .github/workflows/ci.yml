@@ -65,7 +65,8 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 뮤테이션 테스트는 순수함수가 늘수록 길어짐
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
