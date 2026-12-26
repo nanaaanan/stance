@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { connection } from 'next/server'
+import { BudgetUnsetNote } from '@/components/data-state/budget-unset-note'
 import { FactBadge } from '@/components/data-state/fact-badge'
 import { MissingValue } from '@/components/data-state/missing-value'
 import { buttonVariants } from '@/components/ui/button'
@@ -185,6 +186,9 @@ export default async function ComparePage({ searchParams }: Props) {
             가격과 거래건수는 지난 갱신 때의 값입니다. 이번 달 갱신이 아직
             반영되지 않았습니다.
           </p>
+        ) : null}
+        {!screen.budgetFailed && items[0].now.budget === null ? (
+          <BudgetUnsetNote />
         ) : null}
         {/* 좁은 화면에서는 표만 옆으로 밀어 봄
             - tabIndex를 지우지 말 것
