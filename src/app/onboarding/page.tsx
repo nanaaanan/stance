@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import { SkipLink } from '@/components/onboarding/skip-link'
 import { StepQuestion } from '@/components/onboarding/step-question'
 import { TOTAL_STEPS, parseStep, stepHref } from '@/lib/domain/onboarding'
 
@@ -52,6 +53,8 @@ export default async function OnboardingPage({
       </div>
 
       <StepQuestion step={step} />
+
+      <SkipLink />
 
       <noscript>
         <p className="text-sm text-muted-foreground">

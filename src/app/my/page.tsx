@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { connection } from 'next/server'
+import { BudgetUnsetNote } from '@/components/data-state/budget-unset-note'
 import { JourneyPosition } from '@/components/journey-position'
 import { MyList } from '@/components/my/my-list'
 import { OutsideSteps } from '@/components/my/outside-steps'
@@ -146,6 +147,8 @@ export default async function MyPage() {
               <p className="text-sm">
                 저장한 예산을 불러오지 못해 판정 없이 보입니다.
               </p>
+            ) : data.budget.budget === null ? (
+              <BudgetUnsetNote />
             ) : null}
             <MyList
               rows={data.list.rows}

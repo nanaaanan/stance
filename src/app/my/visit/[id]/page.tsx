@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
+import { BudgetUnsetNote } from '@/components/data-state/budget-unset-note'
 import { MissingValue } from '@/components/data-state/missing-value'
 import { ViewpointBanner } from '@/components/search/viewpoint-banner'
 import { SnapshotContrastTable } from '@/components/visit/snapshot-contrast'
@@ -104,9 +105,15 @@ export default async function VisitPage(props: Props) {
       </header>
 
       {screen.contrast.kind === 'ready' ? (
-        <SnapshotContrastTable
-          contrast={contrastSnapshot(screen.contrast.then, screen.contrast.now)}
-        />
+        <>
+          <SnapshotContrastTable
+            contrast={contrastSnapshot(
+              screen.contrast.then,
+              screen.contrast.now,
+            )}
+          />
+          {screen.contrast.now.budget === null ? <BudgetUnsetNote /> : null}
+        </>
       ) : screen.contrast.kind !== 'none' ? (
         <section
           aria-labelledby="visit-contrast-missing"

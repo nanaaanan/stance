@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SkipLink } from '@/components/onboarding/skip-link'
 import { JourneyMap } from '@/components/journey-map'
 import { buttonVariants } from '@/components/ui/button'
 import { stepHref } from '@/lib/domain/onboarding'
@@ -17,10 +18,11 @@ export default function Home() {
 
       <JourneyMap />
 
-      <div className="flex justify-center">
+      <div className="flex flex-col items-center gap-3">
         <Link href={stepHref(1)} className={buttonVariants({ size: 'lg' })}>
           시작하기
         </Link>
+        <SkipLink />
       </div>
     </div>
   )
