@@ -27,7 +27,7 @@ export function BudgetSummary({ result }: { result: ReadBudgetResult }) {
         <p className="text-sm text-muted-foreground">저장한 예산이 없습니다.</p>
         <Link
           href="/onboarding"
-          className="self-start text-sm font-medium underline underline-offset-4"
+          className="tap-area self-start text-sm font-medium underline underline-offset-4"
         >
           예산 계산하기
         </Link>
@@ -46,7 +46,10 @@ export function BudgetSummary({ result }: { result: ReadBudgetResult }) {
       </p>
       <p className="text-sm text-muted-foreground">
         {asOf.replaceAll('-', '.')} 계산.{' '}
-        <Link href="/onboarding" className="underline underline-offset-4">
+        <Link
+          href="/onboarding"
+          className="tap-area underline underline-offset-4"
+        >
           다시 계산하기
         </Link>
       </p>

@@ -166,7 +166,7 @@ export function TradeList({
                   pages: pages + 1,
                 })}
                 scroll={false}
-                className="text-sm underline underline-offset-4"
+                className="tap-area text-sm underline underline-offset-4"
               >
                 더 보기
               </Link>

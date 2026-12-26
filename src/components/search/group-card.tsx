@@ -35,13 +35,15 @@ export function GroupCard({
   const thin = thinSampleMessage(row.validCount)
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border p-4">
+    <li className="relative flex flex-col gap-2 rounded-lg border p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <Title className="truncate text-base font-semibold">
+            {/* 단지 이름 링크의 누름 영역을 카드 전체로 확장
+                - 카드 안의 다른 링크는 z-10으로 그 위에 둘 것 */}
             <Link
               href={detailHref(row.aptSeq, { tab: row.groupId, pages: 1 })}
-              className="underline-offset-4 hover:underline"
+              className="underline-offset-4 after:absolute after:inset-0 hover:underline"
             >
               {row.aptName}
             </Link>
@@ -99,7 +101,7 @@ export function GroupCard({
                   { showOver: false, page: 1 },
                 )}
                 aria-label={`${districtName ?? row.sggCd} ${BAND_NAMES[alternatives.areaBand]} 예산 안 목록 보기`}
-                className="text-foreground underline underline-offset-4"
+                className="tap-area z-10 text-foreground underline underline-offset-4"
               >
                 보기
               </Link>

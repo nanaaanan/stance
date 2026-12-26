@@ -110,3 +110,15 @@
     @apply font-sans;
   }
 }
+
+/* 글자 링크의 누름 영역 확장
+   - 글자 높이만으로는 손가락으로 누르기에 작음
+   - 가상 요소로 위아래를 넓혀 배치는 그대로 둠 */
+@utility tap-area {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -0.75rem 0;
+  }
+}
