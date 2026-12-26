@@ -46,7 +46,7 @@ data/                     matching-failures.csv 등 산출물
 
 ## 아키텍처 규칙
 
-- **계산은 SQL이 아니라 앱 레이어에서.** DSR·한도는 TS 순수 함수로 계산 → 정수 하나를 쿼리 인자로 전달 → DB는 `WHERE price <= ?` 단순 비교만 (인덱스 100% 활용)
+- **계산은 SQL이 아니라 앱 레이어에서.** DSR·한도는 TS 순수 함수로 계산 → 정수 하나를 쿼리 인자로 전달 → DB는 `WHERE price <= ?` 단순 비교만 (인덱스를 쓸 수 있는 꼴의 조건)
 - **정책 값은 코드가 아니라 `config/*.json`.** 시행일 필드 유지
 - **관점(거주/자산) 분기는 컴포넌트 분기가 아니라 설정 데이터.** `if (viewpoint === ...)`를 화면마다 쓰지 않는다
 - **온보딩 단계 상태는 URL 쿼리가 소유.** Zustand는 세션 내 임시 UI 상태 전용
@@ -99,3 +99,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

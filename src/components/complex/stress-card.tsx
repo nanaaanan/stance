@@ -318,7 +318,9 @@ export function StressCardView({
               </tbody>
             </table>
             {choseLimit ? (
-              <p className="text-sm">{limitAnswerSentence(result)}</p>
+              <p className="text-sm">
+                {limitAnswerSentence(result, formatManwon)}
+              </p>
             ) : null}
             <p className="text-xs text-muted-foreground tabular-nums">
               금리 {policy.mortgageRatePercent}%, {policy.termYears}년

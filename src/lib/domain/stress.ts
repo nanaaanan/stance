@@ -154,16 +154,28 @@ export function assessStress(
 }
 
 // 온보딩에서 한도까지 쓰겠다고 답한 사람에게 그 답을 되돌려 주는 문장
+//   - 구조가 그대로면 매달 더 갚는 돈을 먼저 말함
+//     - 예산 안의 대출은 규제의 스트레스 금리가 이미 걸러 구조가 잘 바뀌지 않음
+//     - 그대로라는 말만 하면 한도까지 써도 괜찮다는 뜻으로 읽힘
+//   - 더 갚는 돈은 화면에 보이는 두 월 상환액의 차이
+//     - 반올림 전의 값으로 구하면 표의 두 숫자와 어긋남
 export function limitAnswerSentence(
   result: Extract<StressResult, { kind: 'loan' }>,
+  format: (manwon: number) => string,
 ): string {
   const quote = "처음에 '한도까지 쓰더라도'라고 답하셨습니다."
   const from = STRUCTURE_LABELS[result.now.structure]
+  if (result.now.structure === result.stressed.structure) {
+    // 금액 글자는 원이나 미만으로 끝나 조사가 을
+    const more = formatMonthly(
+      result.stressed.monthlyManwon - result.now.monthlyManwon,
+      format,
+    )
+    return `${quote} 그 조건에서 매달 ${more}을 더 갚게 됩니다. 상환 구조는 ${from} 그대로입니다.`
+  }
   // 나빠진 쪽의 이름은 둘 다 받침으로 끝나 조사가 으로
   const to = STRUCTURE_LABELS[result.stressed.structure]
-  return result.now.structure === result.stressed.structure
-    ? `${quote} 그 조건에서도 상환 구조는 ${from} 그대로입니다.`
-    : `${quote} 그 조건에서 상환 구조가 ${from}에서 ${to}으로 바뀝니다.`
+  return `${quote} 그 조건에서 상환 구조가 ${from}에서 ${to}으로 바뀝니다.`
 }
 
 // 월 상환액을 화면에 보이는 글자로
