@@ -1,5 +1,6 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { config } from '@/lib/config'
 import { complexKey, type ComplexKey } from '@/lib/domain/my-list'
 import type { Lean } from '@/lib/domain/viewpoint'
 import {
@@ -9,21 +10,29 @@ import {
 import {
   answerColumns,
   answersFromRow,
+  buildSnapshot,
+  snapshotSchema,
   type VisitAnswers,
   type VisitSnapshot,
 } from '@/lib/domain/visit'
 import { createPublicClient } from '@/lib/supabase/public'
 import { createClient } from '@/lib/supabase/server'
 import type { Database } from '@/types/database.types'
+import { readBudget } from './budget'
 import { getGroupsOfComplexes } from './search'
 import { readViewpoint } from './viewpoint'
 
 type Client = SupabaseClient<Database>
 
 const ANSWER_COLUMNS =
-  'id,apt_seq,group_id,viewpoint,visited_at,weather,floor,light_level,facing,noise_level,noise_source,slope,jeonse_listing_count,jeonse_agent_count,nego_manwon,stress_answer,memo,next_action,viewpoint_same' as const
+  'id,apt_seq,group_id,viewpoint,visited_at,weather,floor,light_level,facing,noise_level,noise_source,slope,jeonse_listing_count,jeonse_agent_count,nego_manwon,stress_answer,memo,next_action,viewpoint_same,snapshot_data' as const
 
-export type VisitRecord = ComplexKey & { id: string; answers: VisitAnswers }
+// snapshot이 null이면 저장 당시 값이 읽을 수 없는 모양
+export type VisitRecord = ComplexKey & {
+  id: string
+  answers: VisitAnswers
+  snapshot: VisitSnapshot | null
+}
 
 export type ReadVisitResult =
   { ok: true; visit: VisitRecord | null } | { ok: false; code: string }
@@ -55,6 +64,7 @@ export async function readVisit(
       aptSeq: data.apt_seq,
       groupId: data.group_id,
       answers,
+      snapshot: snapshotSchema.safeParse(data.snapshot_data).data ?? null,
     },
   }
 }
@@ -177,6 +187,14 @@ export type VisitScreen =
       // 서버에 올라온 온보딩 답과 지금의 관점
       stored: StoredViewpoint | null
       direction: Lean | null
+      // 기록할 때의 값과 나란히 놓을 지금의 값
+      //   - 기록이 없으면 none
+      //   - 예산을 읽지 못해도 기록은 열림
+      contrast:
+        | { kind: 'none' }
+        | { kind: 'bad_snapshot' }
+        | { kind: 'budget_failed' }
+        | { kind: 'ready'; then: VisitSnapshot; now: VisitSnapshot }
     }
 
 // 체크리스트 화면이 읽는 것 전부
@@ -221,7 +239,7 @@ export async function loadVisitScreen(
 
     // 단지와 가격은 공개 데이터라 쿠키 없는 클라이언트로 읽음
     const publicClient = createPublicClient()
-    const [complex, groups, viewpoint] = await Promise.all([
+    const [complex, groups, viewpoint, budget] = await Promise.all([
       publicClient
         .from('complex')
         .select('apt_nm,sgg_cd')
@@ -231,16 +249,20 @@ export async function loadVisitScreen(
       userId
         ? readViewpoint(supabase, userId)
         : ({ ok: true, viewpoint: null } as const),
+      visit?.snapshot && userId
+        ? readBudget(supabase, userId)
+        : ({ ok: true, budget: null } as const),
     ])
     if (complex.error || !groups.ok || !viewpoint.ok) {
       console.error(
         '임장 기록 화면 읽기 실패:',
         complex.error?.code ??
-          (!groups.ok ? groups.code : !viewpoint.ok ? viewpoint.code : ''),
+          [groups, viewpoint].find((each) => !each.ok)?.code,
       )
       return { kind: 'failed' }
     }
     if (complex.data === null) return { kind: 'not_found' }
+    if (!budget.ok) console.error('임장 기록의 예산 읽기 실패:', budget.code)
 
     const row =
       key.groupId === null
@@ -264,6 +286,24 @@ export async function loadVisitScreen(
         viewpoint.viewpoint === null
           ? null
           : directionOfStored(viewpoint.viewpoint),
+      contrast:
+        visit === null
+          ? { kind: 'none' }
+          : visit.snapshot === null
+            ? { kind: 'bad_snapshot' }
+            : !budget.ok
+              ? { kind: 'budget_failed' }
+              : {
+                  kind: 'ready',
+                  then: visit.snapshot,
+                  now: buildSnapshot({
+                    now: new Date(),
+                    viewpoint: visit.snapshot.viewpoint,
+                    group: row ?? null,
+                    budget: budget.budget,
+                    policy: config.regulation.cost,
+                  }),
+                },
     }
   } catch (error) {
     // 오류의 메시지를 기록하지 말 것

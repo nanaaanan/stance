@@ -4,10 +4,12 @@ import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { MissingValue } from '@/components/data-state/missing-value'
 import { ViewpointBanner } from '@/components/search/viewpoint-banner'
+import { SnapshotContrastTable } from '@/components/visit/snapshot-contrast'
 import { VisitForm } from '@/components/visit/visit-form'
 import { districts } from '@/lib/config'
 import { loadVisitScreen, type VisitTarget } from '@/lib/data/visit'
 import { detailHref, UNGROUPED_TAB } from '@/lib/domain/complex-detail'
+import { contrastSnapshot } from '@/lib/domain/snapshot-contrast'
 import {
   CREATED_PARAM,
   EMPTY_VISIT_FORM,
@@ -100,6 +102,26 @@ export default async function VisitPage(props: Props) {
           <MissingValue reason="기록한 평형이 지금 데이터에 없습니다." />
         ) : null}
       </header>
+
+      {screen.contrast.kind === 'ready' ? (
+        <SnapshotContrastTable
+          contrast={contrastSnapshot(screen.contrast.then, screen.contrast.now)}
+        />
+      ) : screen.contrast.kind !== 'none' ? (
+        <section
+          aria-labelledby="visit-contrast-missing"
+          className="flex flex-col gap-3 text-sm"
+        >
+          <h2 id="visit-contrast-missing" className="text-lg font-semibold">
+            기록할 때와 지금
+          </h2>
+          {screen.contrast.kind === 'bad_snapshot' ? (
+            <p className="text-muted-foreground">저장 당시 값 미확인</p>
+          ) : (
+            <MissingValue reason="지금의 예산을 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요." />
+          )}
+        </section>
+      ) : null}
 
       {viewpoint === null ? (
         // 관점이 정해지지 않은 사용자는 기록을 만들지 않음
