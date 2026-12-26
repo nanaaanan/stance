@@ -19,6 +19,7 @@ function RowActions({ row, comparable }: { row: MyRow; comparable: boolean }) {
   const { item } = row
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
+      {item.example ? <FactBadge>예시</FactBadge> : null}
       {item.visit !== null ? <FactBadge>임장 기록 있음</FactBadge> : null}
       {item.savedAt === null ? <FactBadge>저장 해제</FactBadge> : null}
       {item.visit !== null && comparable ? (

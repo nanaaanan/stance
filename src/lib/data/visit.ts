@@ -25,13 +25,14 @@ import { readViewpoint } from './viewpoint'
 type Client = SupabaseClient<Database>
 
 const ANSWER_COLUMNS =
-  'id,apt_seq,group_id,viewpoint,visited_at,weather,floor,light_level,facing,noise_level,noise_source,slope,jeonse_listing_count,jeonse_agent_count,nego_manwon,stress_answer,memo,next_action,viewpoint_same,snapshot_data' as const
+  'id,apt_seq,group_id,viewpoint,visited_at,weather,floor,light_level,facing,noise_level,noise_source,slope,jeonse_listing_count,jeonse_agent_count,nego_manwon,stress_answer,memo,next_action,viewpoint_same,snapshot_data,is_example' as const
 
 // snapshot이 null이면 저장 당시 값이 읽을 수 없는 모양
 export type VisitRecord = ComplexKey & {
   id: string
   answers: VisitAnswers
   snapshot: VisitSnapshot | null
+  isExample: boolean
 }
 
 type VisitRow = Parameters<typeof answersFromRow>[0] & {
@@ -39,6 +40,7 @@ type VisitRow = Parameters<typeof answersFromRow>[0] & {
   apt_seq: string
   group_id: string | null
   snapshot_data: unknown
+  is_example: boolean
 }
 
 // 답이 읽을 수 없는 모양이면 null
@@ -51,6 +53,7 @@ function toRecord(row: VisitRow): VisitRecord | null {
     groupId: row.group_id,
     answers,
     snapshot: snapshotSchema.safeParse(row.snapshot_data).data ?? null,
+    isExample: row.is_example,
   }
 }
 

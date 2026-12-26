@@ -564,6 +564,7 @@ export type Database = {
           apt_seq: string
           created_at: string
           group_id: string | null
+          is_example: boolean
           id: string
           user_id: string
         }
@@ -572,6 +573,7 @@ export type Database = {
           apt_seq: string
           created_at?: string
           group_id?: string | null
+          is_example?: boolean
           id?: string
           user_id?: string
         }
@@ -579,6 +581,7 @@ export type Database = {
           apt_seq?: string
           created_at?: string
           group_id?: string | null
+          is_example?: boolean
           id?: string
           user_id?: string
         }
@@ -888,6 +891,7 @@ export type Database = {
           floor: number | null
           group_id: string | null
           id: string
+          is_example: boolean
           jeonse_agent_count: number | null
           jeonse_listing_count: number | null
           light_level: string | null
@@ -912,6 +916,7 @@ export type Database = {
           floor?: number | null
           group_id?: string | null
           id?: string
+          is_example?: boolean
           jeonse_agent_count?: number | null
           jeonse_listing_count?: number | null
           light_level?: string | null
@@ -935,6 +940,7 @@ export type Database = {
           floor?: number | null
           group_id?: string | null
           id?: string
+          is_example?: boolean
           jeonse_agent_count?: number | null
           jeonse_listing_count?: number | null
           light_level?: string | null
@@ -1090,6 +1096,10 @@ export type Database = {
       }
     }
     Functions: {
+      add_example_rows: {
+        Args: { p_saved: Json; p_visits: Json }
+        Returns: Json
+      }
       refresh_complex_nearest: {
         Args: Record<PropertyKey, never>
         Returns: Json

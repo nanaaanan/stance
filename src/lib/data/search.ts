@@ -177,6 +177,27 @@ export async function getGroupsOfComplexes(
   return rows === null ? { ok: false, code: 'bad_row' } : { ok: true, rows }
 }
 
+// 최근 1년 유효 거래가 많은 줄부터
+//   - gt 조건을 빼지 말 것
+//     - 뷰는 통계가 없는 단지도 내보냄
+//     - 내림차순 정렬은 건수가 NULL인 줄을 맨 앞에 둠
+export async function getMostTradedGroups(
+  supabase: SupabaseClient<Database>,
+  limit: number,
+): Promise<ComplexGroupsResult> {
+  const { data, error } = await supabase
+    .from('search_group_view')
+    .select(COLUMNS)
+    .gt('valid_count', 0)
+    .order('valid_count', { ascending: false })
+    .order('apt_seq', { ascending: true })
+    .order('group_id', { ascending: true })
+    .limit(limit)
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  const rows = toRows(data)
+  return rows === null ? { ok: false, code: 'bad_row' } : { ok: true, rows }
+}
+
 export type CountGroupsResult =
   { ok: true; total: number } | { ok: false; code: string }
 

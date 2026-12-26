@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { BudgetUnsetNote } from '@/components/data-state/budget-unset-note'
+import { FactBadge } from '@/components/data-state/fact-badge'
 import { MissingValue } from '@/components/data-state/missing-value'
 import { ViewpointBanner } from '@/components/search/viewpoint-banner'
 import { SnapshotContrastTable } from '@/components/visit/snapshot-contrast'
@@ -84,6 +85,12 @@ export default async function VisitPage(props: Props) {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 md:py-10">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold">임장 기록</h1>
+        {visit?.isExample ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <FactBadge>예시</FactBadge>
+            체험용으로 넣은 기록입니다. 실제 방문 내용이 아닙니다.
+          </p>
+        ) : null}
         <p className="text-base font-semibold">
           <Link
             href={detailHref(key.aptSeq, {

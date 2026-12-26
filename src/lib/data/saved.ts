@@ -112,11 +112,11 @@ export async function readSavedAndVisits(
   const [saved, visits] = await Promise.all([
     supabase
       .from('saved_complex')
-      .select('apt_seq,group_id,created_at', { count: 'exact' })
+      .select('apt_seq,group_id,created_at,is_example', { count: 'exact' })
       .eq('user_id', userId),
     supabase
       .from('visit_record')
-      .select('id,apt_seq,group_id,next_action', { count: 'exact' })
+      .select('id,apt_seq,group_id,next_action,is_example', { count: 'exact' })
       .eq('user_id', userId),
   ])
   if (saved.error) return { ok: false, code: saved.error.code || 'no_code' }
@@ -141,6 +141,7 @@ export async function readSavedAndVisits(
       groupId: row.group_id,
       visitId: row.id,
       nextAction: row.next_action,
+      isExample: row.is_example,
     })
   }
   return {
@@ -149,6 +150,7 @@ export async function readSavedAndVisits(
       aptSeq: row.apt_seq,
       groupId: row.group_id,
       savedAt: row.created_at,
+      isExample: row.is_example,
     })),
     visits: visitEntries,
   }

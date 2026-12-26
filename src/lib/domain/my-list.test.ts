@@ -16,8 +16,9 @@ function item(
   groupId: string | null,
   savedAt: string | null,
   visit: MyItem['visit'] = null,
+  example = false,
 ): MyItem {
-  return { aptSeq, groupId, savedAt, visit }
+  return { aptSeq, groupId, savedAt, visit, example }
 }
 
 describe('savedRequestSchema', () => {
@@ -56,8 +57,23 @@ describe('complexKey', () => {
 describe('mergeMyItems', () => {
   it('저장과 기록이 같은 곳이면 한 줄이 된다', () => {
     const items = mergeMyItems(
-      [{ aptSeq: A, groupId: 'g1', savedAt: '2026-12-01T00:00:00Z' }],
-      [{ aptSeq: A, groupId: 'g1', visitId: 'v1', nextAction: 'keep' }],
+      [
+        {
+          aptSeq: A,
+          groupId: 'g1',
+          savedAt: '2026-12-01T00:00:00Z',
+          isExample: false,
+        },
+      ],
+      [
+        {
+          aptSeq: A,
+          groupId: 'g1',
+          visitId: 'v1',
+          nextAction: 'keep',
+          isExample: false,
+        },
+      ],
     )
     expect(items).toEqual([
       item(A, 'g1', '2026-12-01T00:00:00Z', { id: 'v1', nextAction: 'keep' }),
@@ -66,8 +82,23 @@ describe('mergeMyItems', () => {
 
   it('표시그룹이 없는 저장과 기록도 한 줄이 된다', () => {
     const items = mergeMyItems(
-      [{ aptSeq: A, groupId: null, savedAt: '2026-12-01T00:00:00Z' }],
-      [{ aptSeq: A, groupId: null, visitId: 'v1', nextAction: null }],
+      [
+        {
+          aptSeq: A,
+          groupId: null,
+          savedAt: '2026-12-01T00:00:00Z',
+          isExample: false,
+        },
+      ],
+      [
+        {
+          aptSeq: A,
+          groupId: null,
+          visitId: 'v1',
+          nextAction: null,
+          isExample: false,
+        },
+      ],
     )
     expect(items).toHaveLength(1)
     expect(items[0].visit).toEqual({ id: 'v1', nextAction: null })
@@ -76,7 +107,15 @@ describe('mergeMyItems', () => {
   it('저장을 푼 곳의 기록은 저장 시각 없이 남는다', () => {
     const items = mergeMyItems(
       [],
-      [{ aptSeq: A, groupId: 'g1', visitId: 'v1', nextAction: 'drop' }],
+      [
+        {
+          aptSeq: A,
+          groupId: 'g1',
+          visitId: 'v1',
+          nextAction: 'drop',
+          isExample: false,
+        },
+      ],
     )
     expect(items).toEqual([
       item(A, 'g1', null, { id: 'v1', nextAction: 'drop' }),
@@ -85,13 +124,59 @@ describe('mergeMyItems', () => {
 
   it('같은 단지의 다른 표시그룹은 줄이 따로다', () => {
     const items = mergeMyItems(
-      [{ aptSeq: A, groupId: 'g1', savedAt: '2026-12-01T00:00:00Z' }],
-      [{ aptSeq: A, groupId: 'g2', visitId: 'v1', nextAction: null }],
+      [
+        {
+          aptSeq: A,
+          groupId: 'g1',
+          savedAt: '2026-12-01T00:00:00Z',
+          isExample: false,
+        },
+      ],
+      [
+        {
+          aptSeq: A,
+          groupId: 'g2',
+          visitId: 'v1',
+          nextAction: null,
+          isExample: false,
+        },
+      ],
     )
     expect(items).toEqual([
       item(A, 'g1', '2026-12-01T00:00:00Z'),
       item(A, 'g2', null, { id: 'v1', nextAction: null }),
     ])
+  })
+})
+
+describe('mergeMyItems의 예시 표시', () => {
+  const saved = { aptSeq: A, groupId: 'g1', savedAt: '2026-12-01T00:00:00Z' }
+  const visit = { aptSeq: A, groupId: 'g1', visitId: 'v1', nextAction: null }
+
+  it.each([
+    [true, false],
+    [false, true],
+    [true, true],
+  ])('저장이 %s, 기록이 %s이면 예시 줄이다', (savedExample, visitExample) => {
+    const items = mergeMyItems(
+      [{ ...saved, isExample: savedExample }],
+      [{ ...visit, isExample: visitExample }],
+    )
+    expect(items[0].example).toBe(true)
+  })
+
+  it('둘 다 직접 만든 것이면 예시 줄이 아니다', () => {
+    const items = mergeMyItems(
+      [{ ...saved, isExample: false }],
+      [{ ...visit, isExample: false }],
+    )
+    expect(items[0].example).toBe(false)
+  })
+
+  it('기록만 남은 예시도 예시 줄이다', () => {
+    expect(mergeMyItems([], [{ ...visit, isExample: true }])[0].example).toBe(
+      true,
+    )
   })
 })
 
