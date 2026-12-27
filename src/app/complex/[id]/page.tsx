@@ -12,6 +12,7 @@ import {
   Indicators,
   type NearestState,
   type JeonseState,
+  type ManagementState,
 } from '@/components/complex/indicators'
 import { SaveButton } from '@/components/complex/save-button'
 import {
@@ -28,6 +29,7 @@ import {
   getComplexHeader,
   getComplexNearest,
   getComplexTrades,
+  getComplexKapt,
   getGroupJeonseRatio,
   type ComplexHeaderResult,
 } from '@/lib/data/complex'
@@ -60,6 +62,7 @@ import {
 } from '@/lib/domain/complex-indicators'
 import { calculateAcquisitionCost } from '@/lib/domain/cost'
 import { describeDataState } from '@/lib/domain/data-state'
+import { managementInfo } from '@/lib/domain/kapt-info'
 import { jeonseRatio } from '@/lib/domain/rent-indicators'
 import { alternativeCount, formatAsOfDate } from '@/lib/domain/search-list'
 import { bandOfArea } from '@/lib/domain/search-query'
@@ -185,14 +188,20 @@ export default async function ComplexPage({ params, searchParams }: Props) {
   const detail = parseDetailParams(await searchParams)
   const supabase = createPublicClient()
 
-  const [areas, asOf, budgetResult, nearestResult] = await Promise.all([
-    getComplexAreas(supabase, aptSeq),
-    loadDataAsOf(),
-    readSessionBudget(),
-    getComplexNearest(supabase, aptSeq),
-  ])
+  const [areas, asOf, budgetResult, nearestResult, kaptResult] =
+    await Promise.all([
+      getComplexAreas(supabase, aptSeq),
+      loadDataAsOf(),
+      readSessionBudget(),
+      getComplexNearest(supabase, aptSeq),
+      getComplexKapt(supabase, aptSeq),
+    ])
   if (!budgetResult.ok) console.error('예산 읽기 실패:', budgetResult.code)
   if (!nearestResult.ok) console.error('거리 읽기 실패:', nearestResult.code)
+  if (!kaptResult.ok) console.error('관리정보 읽기 실패:', kaptResult.code)
+  const management: ManagementState = kaptResult.ok
+    ? { state: 'ready', info: managementInfo(kaptResult.row) }
+    : { state: 'failed' }
   const budget: BudgetState = !budgetResult.ok
     ? { state: 'failed' }
     : budgetResult.budget === null
@@ -426,6 +435,7 @@ export default async function ComplexPage({ params, searchParams }: Props) {
               : null
           }
           rent={rent}
+          management={management}
         />
       </section>
 

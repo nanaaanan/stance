@@ -2,6 +2,7 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { TradeFlags } from '@/lib/domain/clean'
 import type { AreaFilter, AreaRow } from '@/lib/domain/complex-detail'
+import type { KaptRow } from '@/lib/domain/kapt-info'
 import type { JeonseRatioRow } from '@/lib/domain/rent-indicators'
 import type { Database } from '@/types/database.types'
 
@@ -224,6 +225,41 @@ export async function getGroupJeonseRatio(
             tradeValidCount: data.trade_valid_count,
             windowStartYm: data.window_start_ym,
             windowEndYm: data.window_end_ym,
+          },
+  }
+}
+
+export type ComplexKaptResult =
+  { ok: true; row: KaptRow | null } | { ok: false; code: string }
+
+// 단지의 관리정보
+//   - 표가 아닌 뷰에서 읽을 것
+//     - 코드를 여러 단지가 나눠 쓰면 뷰가 값을 가림
+export async function getComplexKapt(
+  supabase: SupabaseClient<Database>,
+  aptSeq: string,
+): Promise<ComplexKaptResult> {
+  const { data, error } = await supabase
+    .from('complex_kapt_view')
+    .select(
+      'kapt_code,kapt_shared_count,kapt_name,corridor_type,heating_type,parking_count,households',
+    )
+    .eq('apt_seq', aptSeq)
+    .maybeSingle()
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  return {
+    ok: true,
+    row:
+      data === null
+        ? null
+        : {
+            kaptCode: data.kapt_code,
+            sharedCount: data.kapt_shared_count,
+            kaptName: data.kapt_name,
+            corridorType: data.corridor_type,
+            heatingType: data.heating_type,
+            parkingCount: data.parking_count,
+            households: data.households,
           },
   }
 }

@@ -834,6 +834,31 @@ commit;
 - `refresh_complex_nearest()`가 계산한다. 달라진 행만 고치고, 좌표가 사라진 단지의 행은 지운다. `place`에 역이나 초등학교가 하나도 없으면 예외로 멈춘다
 - 매일 갱신에서는 단지 마스터 적재, `coords.py`, `refresh_stats.py` 순서로 돈다. 좌표가 먼저 맞춰져야 그날의 좌표로 거리를 잰다
 
+### kapt_info
+
+K-apt 관리정보 파일(`data/seoul-apt-info.csv`)의 단지별 속성이다. `python3 scripts/kapt_info.py`가 파일 전체를 적재하고, 수집 워크플로의 `kapt_info` job이 매일 파일과 맞춘다. 파일에서 빠진 코드의 행은 `--prune`을 붙여 실행할 때만 지운다. 잘린 파일이 들어와도 행이 지워지지 않게 하려는 것이다.
+
+| 컬럼 | 타입 | 뜻 |
+| --- | --- | --- |
+| `kapt_code` | text PK | 관리정보의 단지 코드 |
+| `kapt_name` | text | 관리정보의 단지 이름. 거래 단지의 이름과 다를 수 있다 |
+| `corridor_type` | text | 계단식, 혼합식, 복도식, 기타. 원본이 비면 NULL |
+| `heating_type` | text | 개별난방, 지역난방, 중앙난방, 기타. 원본이 비면 NULL |
+| `parking_count` | integer | 주차대수. 원본이 비었거나 0이면 NULL |
+| `households` | integer | 관리정보의 전체 세대수. 원본이 비었거나 0이면 NULL |
+| `loaded_at` | timestamptz | 행을 처음 넣은 시각 |
+
+원본의 0은 값이 없다는 뜻으로 쓰인다. 세대수가 0인데 주차대수가 적힌 행이 있어 0을 그대로 두면 나눗셈의 분모가 된다.
+
+`complex.kapt_code`에서 이 표로 FK를 걸지 않았다. 대응표 적재와 이 표의 적재가 서로의 순서에 묶이지 않게 하려는 것이다.
+
+### complex_kapt_view (뷰)
+
+단지마다 한 행이고 `complex.kapt_code`로 `kapt_info`를 잇는다. 화면은 이 뷰만 읽는다.
+
+- `kapt_shared_count`는 같은 코드를 쓰는 단지 수다. 2 이상이면 값 칸이 전부 NULL이다. 한 관리 단위의 주차대수를 떨어진 단지 여럿에 그대로 보일 수 없어서다
+- 세대당 주차대수는 뷰에 없다. 화면 쪽 순수함수가 `parking_count`를 `households`로 나눈다. 분모로 명부의 세대수(`complex_registry_view`)를 쓰지 않는다. 기준 시점과 단지 범위가 다른 두 수를 나누게 된다
+
 ## 정제 규칙이 어디서 도는가
 
 같은 "정제"라도 도는 자리가 다르다. 새 규칙을 넣을 때 어느 쪽인지 먼저 정한다.
@@ -864,6 +889,8 @@ commit;
 | `reb_complex`                  | 읽기만                          | 읽기, 넣기, 고치기           |
 | `complex_registry_view` (뷰)    | 읽기만                          | 읽기만                      |
 | `complex_area_registry_view` (뷰) | 읽기만                        | 읽기만                      |
+| `kapt_info`                     | 읽기만                          | 읽기, 넣기, 고치기, 지우기   |
+| `complex_kapt_view` (뷰)        | 읽기만                          | 읽기만                      |
 | `deal_change_log` `collect_run` | 접근 불가                       | 읽기, 넣기, 고치기           |
 | `collect_count_history` (뷰)    | 접근 불가                       | 읽기만                      |
 | `trade_group_stats` `trade_complex_stats` `rent_group_stats` | 읽기만 | 읽기만. 쓰기는 갱신 함수 내부에서만 |

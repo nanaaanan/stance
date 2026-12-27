@@ -31,6 +31,17 @@ const rent = {
   },
 } as const
 
+const management = {
+  state: 'ready',
+  info: {
+    kind: 'value',
+    kaptName: '미아동부센트레빌',
+    parking: { perHousehold: 1.23, parkingCount: 480, households: 390 },
+    corridor: '계단식',
+    heating: '개별난방',
+  },
+} as const
+
 const meta = {
   title: '상세/지표',
   component: Indicators,
@@ -48,6 +59,7 @@ const meta = {
     change,
     crossing: null,
     rent,
+    management,
   },
 } satisfies Meta<typeof Indicators>
 
@@ -70,4 +82,34 @@ export const 비교할_거래_부족: Story = {
 
 export const 묶지_못한_면적: Story = {
   args: { groupName: null, change: null },
+}
+
+export const 관리정보_일부만: Story = {
+  args: {
+    management: {
+      state: 'ready',
+      info: {
+        kind: 'value',
+        kaptName: '미아동부센트레빌',
+        parking: null,
+        corridor: null,
+        heating: '지역난방',
+      },
+    },
+  },
+}
+
+export const 관리정보_없음: Story = {
+  args: {
+    management: {
+      state: 'ready',
+      info: { kind: 'none', cause: 'unmatched' },
+    },
+  },
+}
+
+export const 관리정보_가림: Story = {
+  args: {
+    management: { state: 'ready', info: { kind: 'none', cause: 'shared' } },
+  },
 }

@@ -161,6 +161,26 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python3 scripts/refresh_stats.py refresh_data_as_of
 
+  # 관리정보 파일을 kapt_info에 맞춤
+  # needs 없음
+  #   - 입력이 저장소의 파일 하나라 그날의 수집과 무관
+  #   - refresh에 스텝으로 붙이면 수집이나 좌표가 실패한 날에 건너뜀
+  # 파일이 그대로인 날은 읽기만 하고 끝남
+  # 행을 지우는 --prune은 붙이지 않음
+  kapt_info:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: 관리정보 적재
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 scripts/kapt_info.py
+
   # 60일 무커밋 시 스케줄 워크플로가 자동 비활성화되는 것 방어
   # collect 와 분리한 이유
   #   - 실행 보장만이면 if: always() 로 충분
