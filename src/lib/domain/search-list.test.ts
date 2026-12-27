@@ -5,6 +5,7 @@ import {
   countReachableDistricts,
   coversDistricts,
   districtFloorsSchema,
+  fillDistrictFloors,
   formatAsOfDate,
   listHref,
   listSequence,
@@ -334,5 +335,60 @@ describe('구가 빠짐없이 들어 있는지', () => {
     ['구가 더 많음', [floor('11680'), floor('11650'), floor('11110')]],
   ])('%s이면 거절한다', (_name, floors) => {
     expect(coversDistricts(floors, codes)).toBe(false)
+  })
+})
+
+describe('구별 행 채우기', () => {
+  const codes = ['11650', '11680', '11110']
+  const row = (
+    sggCd: string,
+    upToBoundary: number | null,
+    aboveBoundary: number | null,
+  ) => ({ sggCd, upToBoundary, aboveBoundary })
+
+  it('구 목록의 순서대로 놓는다', () => {
+    expect(
+      fillDistrictFloors(codes, [
+        row('11110', 50000, null),
+        row('11680', 120000, 200000),
+        row('11650', null, 180000),
+      ]),
+    ).toEqual([
+      row('11650', null, 180000),
+      row('11680', 120000, 200000),
+      row('11110', 50000, null),
+    ])
+  })
+
+  it('행이 없는 구는 양쪽 다 거래 없음으로 채운다', () => {
+    expect(fillDistrictFloors(codes, [row('11680', 120000, 200000)])).toEqual([
+      row('11650', null, null),
+      row('11680', 120000, 200000),
+      row('11110', null, null),
+    ])
+    expect(fillDistrictFloors(codes, [])).toEqual(
+      codes.map((code) => row(code, null, null)),
+    )
+  })
+
+  it('목록에 없는 구의 행은 버린다', () => {
+    expect(
+      fillDistrictFloors(
+        ['11680'],
+        [row('99999', 1, 1), row('11680', 120000, null)],
+      ),
+    ).toEqual([row('11680', 120000, null)])
+  })
+
+  it('같은 구가 두번 오면 읽기 실패로 본다', () => {
+    expect(
+      fillDistrictFloors(codes, [
+        row('11680', 120000, null),
+        row('11680', 90000, null),
+      ]),
+    ).toBeNull()
+    expect(
+      fillDistrictFloors(['11680'], [row('99999', 1, 1), row('99999', 2, 2)]),
+    ).toBeNull()
   })
 })

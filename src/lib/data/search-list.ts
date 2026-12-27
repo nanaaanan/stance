@@ -11,6 +11,7 @@ import type { CostPolicy } from '@/lib/domain/cost'
 import {
   alternativeCount,
   CLOSEST_COUNT,
+  fillDistrictFloors,
   LIST_PAGE_SIZE,
   PREVIEW_COUNT,
   listSequence,
@@ -36,7 +37,7 @@ import type { Database } from '@/types/database.types'
 import {
   countGroups,
   getDataAsOf,
-  getFloorPrice,
+  getDistrictFloorRows,
   searchGroups,
   type SearchGroupRow,
 } from './search'
@@ -364,8 +365,8 @@ export async function loadBudgetPreview(
 const FLOORS_REVALIDATE_SECONDS = 3600
 
 // 구마다의 최저가
-//   - 구 하나에 요청 둘이라 요청마다 부르지 말고 캐시할 것
-//   - 한 구라도 읽지 못하면 전체를 실패로 봄
+//   - 요청마다 부르지 말고 캐시할 것
+//   - 읽지 못하면 전체를 실패로 봄
 //     - 빠진 구를 거래 없는 구로 세면 안내하는 숫자가 틀림
 //   - 읽기 실패는 캐시에 남기지 않도록 예외로 바꿔 던짐
 const cachedDistrictFloors = unstable_cache(
@@ -373,30 +374,21 @@ const cachedDistrictFloors = unstable_cache(
     sggCds: string[],
     boundaryAreaM2: number,
   ): Promise<DistrictFloor[]> => {
-    const supabase = createPublicClient()
-    return Promise.all(
-      sggCds.map(async (sggCd) => {
-        const [upTo, above] = await Promise.all(
-          (['upTo', 'above'] as const).map((side) =>
-            getFloorPrice(supabase, { sggCd, boundaryAreaM2, side }),
-          ),
-        )
-        if (!upTo.ok) throw new Error(`district_floor:${upTo.code}`)
-        if (!above.ok) throw new Error(`district_floor:${above.code}`)
-        return {
-          sggCd,
-          upToBoundary: upTo.priceManwon,
-          aboveBoundary: above.priceManwon,
-        }
-      }),
+    const result = await getDistrictFloorRows(
+      createPublicClient(),
+      boundaryAreaM2,
     )
+    if (!result.ok) throw new Error(`district_floor:${result.code}`)
+    const floors = fillDistrictFloors(sggCds, result.rows)
+    if (floors === null) throw new Error('district_floor:duplicate_district')
+    return floors
   },
   ['search-district-floors'],
   { revalidate: FLOORS_REVALIDATE_SECONDS },
 )
 
 // 진행 중인 읽기를 요청끼리 나눠 씀
-//   - 캐시가 빈 순간에 요청이 몰리면 요청마다 구 수의 두 배만큼 조회가 나감
+//   - 캐시가 빈 순간에 요청이 몰리면 요청마다 같은 조회가 나감
 let floorsInFlight: Promise<DistrictFloor[]> | null = null
 
 export async function loadDistrictFloors(
