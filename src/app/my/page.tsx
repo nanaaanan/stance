@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { connection } from 'next/server'
 import { BudgetUnsetNote } from '@/components/data-state/budget-unset-note'
 import { JourneyPosition } from '@/components/journey-position'
+import { AccountLink } from '@/components/my/account-link'
 import { DemoSeedButton, ExampleNotice } from '@/components/my/demo-seed'
 import { MyList } from '@/components/my/my-list'
 import { OutsideSteps } from '@/components/my/outside-steps'
@@ -123,6 +124,7 @@ export default async function MyPage() {
       <h1 className="text-2xl font-bold">저장한 단지</h1>
       <ViewpointBanner refreshOnChange />
       <Journey data={data} />
+      <AccountLink />
 
       <section aria-labelledby="my-list" className="flex flex-col gap-3">
         <h2 id="my-list" className="sr-only">

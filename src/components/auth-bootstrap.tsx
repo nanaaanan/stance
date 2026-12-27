@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { onAccountChange } from '@/lib/supabase/account-change'
 import { ensureAnonymousSession } from '@/lib/supabase/anonymous-session'
 
 // 방문 즉시 익명 세션 발급. 로그인 버튼을 먼저 요구하지 않음
@@ -13,6 +14,11 @@ export function AuthBootstrap() {
   useEffect(() => {
     void ensureAnonymousSession()
   }, [])
+
+  // 다른 탭에서 계정이 바뀌면 이 탭을 새로 읽음
+  //   - 열어 둔 폼은 앞 사용자가 적은 것
+  //   - 그대로 저장하면 새 계정의 예산과 기록을 앞 사용자의 값으로 덮음
+  useEffect(() => onAccountChange(() => window.location.reload()), [])
 
   return null
 }
