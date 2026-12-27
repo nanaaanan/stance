@@ -362,6 +362,37 @@ export type Database = {
           },
         ]
       }
+      kapt_info: {
+        Row: {
+          corridor_type: string | null
+          heating_type: string | null
+          households: number | null
+          kapt_code: string
+          kapt_name: string
+          loaded_at: string
+          parking_count: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          corridor_type?: string | null
+          heating_type?: string | null
+          households?: number | null
+          kapt_code: string
+          kapt_name: string
+          loaded_at?: string
+          parking_count?: number | null
+        }
+        Update: {
+          corridor_type?: string | null
+          heating_type?: string | null
+          households?: number | null
+          kapt_code?: string
+          kapt_name?: string
+          loaded_at?: string
+          parking_count?: number | null
+        }
+        Relationships: []
+      }
       place: {
         Row: {
           geog: unknown
@@ -1020,6 +1051,20 @@ export type Database = {
             referencedColumns: ["apt_seq"]
           },
         ]
+      }
+      complex_kapt_view: {
+        Row: {
+          apt_seq: string | null
+          corridor_type: string | null
+          heating_type: string | null
+          households: number | null
+          kapt_code: string | null
+          kapt_name: string | null
+          kapt_shared_count: number | null
+          parking_count: number | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
       complex_registry_view: {
         Row: {

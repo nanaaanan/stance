@@ -10,6 +10,12 @@ import {
   type PriceChange,
 } from '@/lib/domain/complex-indicators'
 import {
+  formatPerHousehold,
+  managementMissing,
+  MANAGEMENT_VISIT_NOTE,
+  type ManagementInfo,
+} from '@/lib/domain/kapt-info'
+import {
   jeonseRatioMissing,
   type JeonseRatio,
 } from '@/lib/domain/rent-indicators'
@@ -90,6 +96,59 @@ function JeonseItem({ rent }: { rent: JeonseState }) {
   )
 }
 
+export type ManagementState =
+  { state: 'ready'; info: ManagementInfo } | { state: 'failed' }
+
+const UNKNOWN = '정보 미확인'
+
+function ManagementItem({ management }: { management: ManagementState }) {
+  if (management.state === 'failed') {
+    return (
+      <>
+        <p className="text-sm text-muted-foreground">관리 정보</p>
+        <p className="text-sm text-muted-foreground">
+          관리 정보를 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
+        </p>
+      </>
+    )
+  }
+  const { info } = management
+  if (info.kind === 'none') {
+    return (
+      <>
+        <p className="text-sm text-muted-foreground">관리 정보</p>
+        <p className="text-sm text-muted-foreground">
+          {managementMissing(info.cause)} {MANAGEMENT_VISIT_NOTE}
+        </p>
+      </>
+    )
+  }
+  const { parking } = info
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">관리 정보</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-base">
+        <dt className="text-sm text-muted-foreground">세대당 주차</dt>
+        <dd className="font-semibold tabular-nums">
+          {parking !== null
+            ? formatPerHousehold(parking.perHousehold)
+            : UNKNOWN}
+        </dd>
+        <dt className="text-sm text-muted-foreground">복도 유형</dt>
+        <dd className="font-semibold">{info.corridor ?? UNKNOWN}</dd>
+        <dt className="text-sm text-muted-foreground">난방 방식</dt>
+        <dd className="font-semibold">{info.heating ?? UNKNOWN}</dd>
+      </dl>
+      <p className="text-xs text-muted-foreground tabular-nums">
+        공동주택 관리 정보의 {info.kaptName} 기준입니다.
+        {parking !== null
+          ? ` 주차 ${parking.parkingCount}대를 ${parking.households}세대로 나눴습니다.`
+          : null}
+      </p>
+    </>
+  )
+}
+
 // 지표 항목을 만들어 관점의 순서대로 늘어놓음
 //   - change가 null이면 비교할 유효 거래가 모자란 것
 export function Indicators({
@@ -99,6 +158,7 @@ export function Indicators({
   change,
   crossing,
   rent,
+  management,
 }: {
   nearest: NearestState
   metersPerMinute: number
@@ -107,8 +167,11 @@ export function Indicators({
   change: PriceChange | null
   crossing: string | null
   rent: JeonseState | null
+  management: ManagementState
 }) {
-  const items: Partial<Record<IndicatorKey, ReactNode>> = {}
+  const items: Partial<Record<IndicatorKey, ReactNode>> = {
+    management: <ManagementItem management={management} />,
+  }
   if (rent !== null) items.jeonse = <JeonseItem rent={rent} />
   // 평형으로 묶지 못한 거래는 면적이 섞여 있어 앞뒤 금액을 비교하지 않음
   if (groupName !== null) {
