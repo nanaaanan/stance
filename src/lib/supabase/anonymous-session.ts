@@ -61,3 +61,22 @@ async function issue(): Promise<boolean> {
   }
   return true
 }
+
+// 이 브라우저의 세션만 지움
+//   - scope를 빼지 말 것
+//     - 기본값은 그 계정의 모든 기기에서 로그아웃
+//   - 익명 세션 발급과 같은 잠금 안에서 실행
+//     - 다른 탭이 그사이 발급한 새 세션을 늦게 끝난 로그아웃이 지우지 않게 함
+//   - signOut의 오류로 성공을 판단하지 말 것
+//     - 서버 요청이 실패해도 브라우저의 세션은 지워짐
+//     - 토큰 갱신이 실패한 경우에는 오류와 함께 세션이 남음
+//   - 세션이 실제로 없어졌으면 true
+export async function signOutHere(): Promise<boolean> {
+  const run = async () => {
+    await supabase.auth.signOut({ scope: 'local' })
+    const { data } = await supabase.auth.getSession()
+    return data.session === null
+  }
+  if (typeof navigator === 'undefined' || !navigator.locks) return run()
+  return await navigator.locks.request(LOCK_NAME, run)
+}
