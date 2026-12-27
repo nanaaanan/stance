@@ -8,7 +8,11 @@ import {
   type Alternatives,
   type BudgetState,
 } from '@/components/complex/group-summary'
-import { Indicators, type NearestState } from '@/components/complex/indicators'
+import {
+  Indicators,
+  type NearestState,
+  type JeonseState,
+} from '@/components/complex/indicators'
 import { SaveButton } from '@/components/complex/save-button'
 import {
   StressCard,
@@ -24,6 +28,7 @@ import {
   getComplexHeader,
   getComplexNearest,
   getComplexTrades,
+  getGroupJeonseRatio,
   type ComplexHeaderResult,
 } from '@/lib/data/complex'
 import { countGroups, isGroupWithin } from '@/lib/data/search'
@@ -55,6 +60,7 @@ import {
 } from '@/lib/domain/complex-indicators'
 import { calculateAcquisitionCost } from '@/lib/domain/cost'
 import { describeDataState } from '@/lib/domain/data-state'
+import { jeonseRatio } from '@/lib/domain/rent-indicators'
 import { alternativeCount, formatAsOfDate } from '@/lib/domain/search-list'
 import { bandOfArea } from '@/lib/domain/search-query'
 import { createPublicClient } from '@/lib/supabase/public'
@@ -148,6 +154,9 @@ async function loadAlternatives(
       }
 }
 
+// 실거래에는 호가와 매물이 없어 확인할 곳을 따로 알림
+const LISTING_URL = 'https://fin.land.naver.com/'
+
 // 한 평형의 지표를 세려고 읽는 거래 수의 상한
 //   - API가 한 요청에 주는 행 수와 같음
 const INDICATOR_TRADE_LIMIT = MAX_TRADE_PAGES * TRADE_PAGE_SIZE
@@ -237,16 +246,22 @@ export default async function ComplexPage({ params, searchParams }: Props) {
     aptSeq,
     groupId: active?.kind === 'group' ? active.id : null,
   }
-  const [trades, savedState] = await Promise.all([
+  const [trades, savedState, rentResult] = await Promise.all([
     getComplexTrades(supabase, {
       aptSeq,
       filter: active === null ? null : tabFilter(active),
       limit: INDICATOR_TRADE_LIMIT,
     }),
     readSessionSaved(saveTarget),
+    active?.kind === 'group'
+      ? getGroupJeonseRatio(supabase, { aptSeq, groupId: active.id })
+      : null,
   ])
   if (!trades.ok) console.error('거래 읽기 실패:', trades.code)
   if (!savedState.ok) console.error('저장 여부 읽기 실패:', savedState.code)
+  if (rentResult !== null && !rentResult.ok) {
+    console.error('전세가율 읽기 실패:', rentResult.code)
+  }
 
   const asOfIso = asOf.ok ? asOf.asOf : null
   const districtName =
@@ -256,7 +271,18 @@ export default async function ComplexPage({ params, searchParams }: Props) {
   // 평형으로 묶인 탭만 요약
   //   - 그 밖의 탭은 면적이 섞여 있어 가격 범위가 뜻을 잃음
   const group = active?.kind === 'group' ? active : null
-  const window = statsWindow(new Date())
+  const now = new Date()
+  const window = statsWindow(now)
+  const rent: JeonseState | null =
+    group === null || rentResult === null
+      ? null
+      : !rentResult.ok
+        ? { state: 'failed', groupName: tabName(group) }
+        : {
+            state: 'ready',
+            groupName: tabName(group),
+            jeonse: jeonseRatio(rentResult.row, now),
+          }
   const fitInput = {
     window,
     budgetManwon: budget.state === 'set' ? budget.manwon : null,
@@ -399,6 +425,7 @@ export default async function ComplexPage({ params, searchParams }: Props) {
               ? crossingSentence(trades.rows, fitInput)
               : null
           }
+          rent={rent}
         />
       </section>
 
@@ -459,6 +486,19 @@ export default async function ComplexPage({ params, searchParams }: Props) {
           </p>
         )}
       </section>
+
+      <p className="text-sm text-muted-foreground">
+        여기서는 신고된 실거래만 보여 드립니다. 지금 나와 있는 매물과 호가는{' '}
+        <a
+          href={LISTING_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="tap-area underline underline-offset-4"
+        >
+          네이버페이 부동산에서 확인
+        </a>
+        해 보세요.
+      </p>
     </div>
   )
 }

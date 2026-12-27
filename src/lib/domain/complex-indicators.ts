@@ -406,14 +406,14 @@ export function walkMinutes(
   return Math.max(1, Math.ceil(meters / metersPerMinute))
 }
 
-export type IndicatorKey = 'school' | 'station' | 'change'
+export type IndicatorKey = 'school' | 'station' | 'change' | 'jeonse'
 
 // 관점마다 지표를 보이는 순서
 //   - 화면은 이 표를 읽기만 함
 //   - 관점을 정하지 않은 사람에게는 거주 관점의 순서
 export const INDICATOR_ORDER: Record<Lean, IndicatorKey[]> = {
-  residence: ['school', 'station', 'change'],
-  asset: ['change', 'school', 'station'],
+  residence: ['school', 'station', 'change', 'jeonse'],
+  asset: ['change', 'jeonse', 'school', 'station'],
 }
 
 // 같은 거리를 관점마다 다르게 읽는 한 줄

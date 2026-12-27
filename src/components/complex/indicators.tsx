@@ -9,6 +9,10 @@ import {
   type IndicatorKey,
   type PriceChange,
 } from '@/lib/domain/complex-indicators'
+import {
+  jeonseRatioMissing,
+  type JeonseRatio,
+} from '@/lib/domain/rent-indicators'
 import { LensNote, LensOrder } from './lens'
 
 // 교육부 학구도안내서비스
@@ -46,6 +50,46 @@ export type NearestState =
   | { state: 'no_coords' }
   | { state: 'failed' }
 
+// 고른 평형의 전세가율
+//   - 평형을 가리지 못하면 Indicators에 null을 넘김
+export type JeonseState =
+  | { state: 'ready'; groupName: string; jeonse: JeonseRatio }
+  | { state: 'failed'; groupName: string }
+
+function JeonseItem({ rent }: { rent: JeonseState }) {
+  const jeonse = rent.state === 'ready' ? rent.jeonse : null
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">{rent.groupName} 전세가율</p>
+      {jeonse === null ? (
+        <p className="text-sm text-muted-foreground">
+          전세가율을 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
+        </p>
+      ) : jeonse.kind === 'value' ? (
+        <>
+          <p className="text-base font-semibold tabular-nums">
+            {jeonse.percent}%
+          </p>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {jeonse.period}의 전세 {jeonse.jeonseCount}건과 유효 매매{' '}
+            {jeonse.tradeCount}건의 평균 금액으로 계산했습니다. 월세가 있는
+            계약은 뺐습니다.
+          </p>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {jeonseRatioMissing(jeonse)}
+        </p>
+      )}
+      {jeonse?.stale ? (
+        <p className="text-xs text-muted-foreground">
+          지난 갱신 때의 값입니다. 이번 달 갱신이 아직 반영되지 않았습니다.
+        </p>
+      ) : null}
+    </>
+  )
+}
+
 // 지표 항목을 만들어 관점의 순서대로 늘어놓음
 //   - change가 null이면 비교할 유효 거래가 모자란 것
 export function Indicators({
@@ -54,6 +98,7 @@ export function Indicators({
   groupName,
   change,
   crossing,
+  rent,
 }: {
   nearest: NearestState
   metersPerMinute: number
@@ -61,8 +106,10 @@ export function Indicators({
   groupName: string | null
   change: PriceChange | null
   crossing: string | null
+  rent: JeonseState | null
 }) {
   const items: Partial<Record<IndicatorKey, ReactNode>> = {}
+  if (rent !== null) items.jeonse = <JeonseItem rent={rent} />
   // 평형으로 묶지 못한 거래는 면적이 섞여 있어 앞뒤 금액을 비교하지 않음
   if (groupName !== null) {
     items.change = (

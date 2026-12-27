@@ -18,6 +18,19 @@ const change = {
   previousDate: '2026-09-01',
 }
 
+const rent = {
+  state: 'ready',
+  groupName: '전용 85㎡',
+  jeonse: {
+    kind: 'value',
+    percent: 62,
+    jeonseCount: 14,
+    tradeCount: 8,
+    period: '2025.12 - 2026.11',
+    stale: false,
+  },
+} as const
+
 const meta = {
   title: '상세/지표',
   component: Indicators,
@@ -34,6 +47,7 @@ const meta = {
     groupName: '전용 85㎡',
     change,
     crossing: null,
+    rent,
   },
 } satisfies Meta<typeof Indicators>
 
