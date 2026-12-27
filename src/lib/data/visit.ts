@@ -11,6 +11,7 @@ import {
   answerColumns,
   answersFromRow,
   buildSnapshot,
+  missedUpdateReason,
   snapshotSchema,
   type VisitAnswers,
   type VisitSnapshot,
@@ -25,7 +26,7 @@ import { readViewpoint } from './viewpoint'
 type Client = SupabaseClient<Database>
 
 const ANSWER_COLUMNS =
-  'id,apt_seq,group_id,viewpoint,visited_at,weather,floor,light_level,facing,noise_level,noise_source,slope,jeonse_listing_count,jeonse_agent_count,nego_manwon,stress_answer,memo,next_action,viewpoint_same,snapshot_data,is_example' as const
+  'id,apt_seq,group_id,viewpoint,visited_at,weather,floor,light_level,facing,noise_level,noise_source,slope,jeonse_listing_count,jeonse_agent_count,nego_manwon,stress_answer,memo,next_action,viewpoint_same,snapshot_data,is_example,updated_at' as const
 
 // snapshot이 null이면 저장 당시 값이 읽을 수 없는 모양
 export type VisitRecord = ComplexKey & {
@@ -33,6 +34,10 @@ export type VisitRecord = ComplexKey & {
   answers: VisitAnswers
   snapshot: VisitSnapshot | null
   isExample: boolean
+  // 고쳐쓰기의 조건으로 돌려보낼 표시
+  //   - Date로 바꾸지 말 것
+  //     - 밀리초까지만 남아 DB의 마이크로초 값과 같지 않게 됨
+  updatedAt: string
 }
 
 type VisitRow = Parameters<typeof answersFromRow>[0] & {
@@ -41,6 +46,7 @@ type VisitRow = Parameters<typeof answersFromRow>[0] & {
   group_id: string | null
   snapshot_data: unknown
   is_example: boolean
+  updated_at: string
 }
 
 // 답이 읽을 수 없는 모양이면 null
@@ -54,6 +60,7 @@ function toRecord(row: VisitRow): VisitRecord | null {
     answers,
     snapshot: snapshotSchema.safeParse(row.snapshot_data).data ?? null,
     isExample: row.is_example,
+    updatedAt: row.updated_at,
   }
 }
 
@@ -176,22 +183,29 @@ export async function createVisit(
 }
 
 export type UpdateVisitResult =
-  | { ok: true }
+  | { ok: true; updatedAt: string }
   // 없거나 남의 기록이거나 기록의 관점이 보낸 답의 관점과 다름
   | { ok: false; code: 'not_found' }
+  // 읽은 뒤 다른 곳에서 고쳐진 기록
+  //   - updatedAt은 지금의 표시
+  | { ok: false; code: 'conflict'; updatedAt: string }
   | { ok: false; code: string }
 
 // 답만 고쳐씀
 //   - 보내는 칸은 answerColumns가 주는 것뿐
-//     - 키, 관점, snapshot_data를 넣으면 권한 오류(42501)
+//     - 키, 관점, snapshot_data, updated_at을 넣으면 권한 오류(42501)
+//   - updated_at 조건을 빼지 말 것
+//     - 빼면 다른 탭이나 기기에서 먼저 저장한 답을 말없이 덮음
+//     - 표시는 DB의 트리거가 올림
 //   - viewpoint 조건을 빼지 말 것
 //     - 다른 탭에서 관점이 바뀐 기록에 옛 관점의 답을 쓰면 CHECK가 거절(23514)
-//   - 고친 행을 돌려받아 0행인 경우를 가림
-//     - 조건에 맞는 행이 없어도 UPDATE는 오류가 아님
+//   - 조건에 맞는 행이 없어도 UPDATE는 오류가 아님
+//     - 0행이면 기록을 다시 읽어 까닭을 가림
 export async function updateVisit(
   supabase: Client,
   userId: string,
   visitId: string,
+  updatedAt: string,
   answers: VisitAnswers,
 ): Promise<UpdateVisitResult> {
   const { data, error } = await supabase
@@ -200,9 +214,21 @@ export async function updateVisit(
     .eq('user_id', userId)
     .eq('id', visitId)
     .eq('viewpoint', answers.viewpoint)
-    .select('id')
+    .eq('updated_at', updatedAt)
+    .select('updated_at')
   if (error) return { ok: false, code: error.code || 'no_code' }
-  return data.length === 0 ? { ok: false, code: 'not_found' } : { ok: true }
+  const [updated] = data
+  if (updated !== undefined) return { ok: true, updatedAt: updated.updated_at }
+
+  const current = await readVisit(supabase, userId, visitId)
+  if (!current.ok) return current
+  const reason = missedUpdateReason(current.visit?.answers ?? null, answers)
+  if (reason === 'not_found' || current.visit === null) {
+    return { ok: false, code: 'not_found' }
+  }
+  return reason === 'same'
+    ? { ok: true, updatedAt: current.visit.updatedAt }
+    : { ok: false, code: 'conflict', updatedAt: current.visit.updatedAt }
 }
 
 // 체크리스트 화면이 가리키는 곳

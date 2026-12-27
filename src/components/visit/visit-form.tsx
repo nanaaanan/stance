@@ -167,11 +167,15 @@ type Status =
   | { kind: 'saved' }
   | { kind: 'failed'; message: string }
   | { kind: 'exists'; visitId: string }
+  // 읽은 뒤 다른 곳에서 고쳐진 기록
+  //   - updatedAt은 서버에 있는 지금의 표시
+  | { kind: 'conflict'; updatedAt: string }
 
 const FAILED = '저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
 
 export function VisitForm({
   visitId,
+  updatedAt,
   target,
   viewpoint,
   currentDirection,
@@ -182,6 +186,9 @@ export function VisitForm({
 }: {
   // 아직 만들지 않은 기록이면 null
   visitId: string | null
+  // 기록을 읽을 때의 표시
+  //   - 아직 만들지 않은 기록이면 null
+  updatedAt: string | null
   target: ComplexKey
   // 항목을 정하는 관점
   //   - 이미 쓴 기록은 기록을 만들 때의 관점
@@ -200,6 +207,11 @@ export function VisitForm({
     justCreated ? { kind: 'saved' } : null,
   )
   const [createdId, setCreatedId] = useState<string | null>(null)
+  // 고쳐쓰기에 실어 보낼 표시
+  //   - 처음 뜰 때의 값으로 시작하고 내 저장의 응답과 "내 답으로 저장"으로만 바뀜
+  //   - router.refresh()로 내려온 updatedAt을 따라가게 바꾸지 말 것
+  //     - 화면의 답은 옛것인데 표시만 새것이 되어 다른 곳의 저장을 덮음
+  const [token, setToken] = useState(updatedAt)
   const {
     register,
     handleSubmit,
@@ -216,7 +228,8 @@ export function VisitForm({
   //   - 그 사이에 고친 값은 서버에 가지 않았는데 저장된 것처럼 보임
   const locked = isSubmitting || (visitId === null && createdId !== null)
 
-  async function onSubmit(values: VisitFormValues) {
+  // sendToken은 이번 요청에 실을 표시
+  async function save(values: VisitFormValues, sendToken: string | null) {
     setStatus(null)
     const result = answersFromForm(viewpoint, values)
     if (!result.ok) {
@@ -252,7 +265,11 @@ export function VisitForm({
                 groupId: target.groupId,
                 answers: result.answers,
               }
-            : { id: visitId, answers: result.answers },
+            : {
+                id: visitId,
+                updatedAt: sendToken,
+                answers: result.answers,
+              },
         ),
       })
       const body: unknown = await response.json().catch(() => null)
@@ -261,8 +278,10 @@ export function VisitForm({
         const value = (body as Record<string, unknown>)[name]
         return typeof value === 'string' ? value : null
       }
+      const newToken = read('updatedAt')
       if (response.ok) {
         setStatus({ kind: 'saved' })
+        if (newToken !== null) setToken(newToken)
         const newId = read('visitId')
         // 새로 만든 기록은 기록의 주소로 옮김
         //   - 옮기지 않으면 다음 저장이 또 만들기로 감
@@ -278,6 +297,10 @@ export function VisitForm({
       const existingId = read('visitId')
       if (error === 'exists' && existingId !== null) {
         setStatus({ kind: 'exists', visitId: existingId })
+      } else if (error === 'conflict' && newToken !== null) {
+        // 표시는 "내 답으로 저장"을 누를 때 바꿈
+        //   - 여기서 바꾸면 저장을 한번 더 누르는 것만으로 덮임
+        setStatus({ kind: 'conflict', updatedAt: newToken })
       } else if (error === 'viewpoint_changed' || error === 'no_viewpoint') {
         setStatus({
           kind: 'failed',
@@ -302,7 +325,7 @@ export function VisitForm({
   return (
     <form
       noValidate
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit((values) => save(values, token))}
       className="flex flex-col gap-8"
     >
       <fieldset disabled={locked} className="flex min-w-0 flex-col gap-8">
@@ -474,6 +497,39 @@ export function VisitForm({
           {status?.kind === 'saved' ? <p>저장했습니다.</p> : null}
           {status?.kind === 'failed' ? (
             <p className="text-destructive">{status.message}</p>
+          ) : null}
+          {status?.kind === 'conflict' ? (
+            <div className="flex flex-col gap-3">
+              <p>
+                다른 탭이나 기기에서 이 기록을 먼저 고쳐 저장하지 않았습니다.
+                지금 적은 답은 이 화면에 남아 있습니다.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={locked}
+                  onClick={() => window.location.reload()}
+                >
+                  최신 내용 불러오기
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={locked}
+                  onClick={() =>
+                    void handleSubmit((values) =>
+                      save(values, status.updatedAt),
+                    )()
+                  }
+                >
+                  내 답으로 저장
+                </Button>
+              </div>
+              <p className="text-muted-foreground">
+                최신 내용을 불러오면 지금 적은 답은 사라집니다.
+              </p>
+            </div>
           ) : null}
           {status?.kind === 'exists' ? (
             <p>

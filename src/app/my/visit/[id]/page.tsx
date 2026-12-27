@@ -156,6 +156,7 @@ export default async function VisitPage(props: Props) {
       ) : (
         <VisitForm
           visitId={visit?.id ?? null}
+          updatedAt={visit?.updatedAt ?? null}
           target={key}
           viewpoint={viewpoint}
           currentDirection={direction}
