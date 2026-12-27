@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 export function SiteFooter() {
   return (
     <footer className="border-t">
@@ -7,6 +9,14 @@ export function SiteFooter() {
         <p>
           본 정보는 통계 기반 시뮬레이션 결과로 어떠한 투자 자문도 대체할 수
           없습니다
+        </p>
+        <p>
+          <Link
+            href="/privacy"
+            className="inline-flex min-h-6 items-center underline underline-offset-4"
+          >
+            개인정보 처리방침
+          </Link>
         </p>
       </div>
     </footer>
