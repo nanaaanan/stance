@@ -2,6 +2,7 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { TradeFlags } from '@/lib/domain/clean'
 import type { AreaFilter, AreaRow } from '@/lib/domain/complex-detail'
+import type { JeonseRatioRow } from '@/lib/domain/rent-indicators'
 import type { Database } from '@/types/database.types'
 
 export type ComplexHeader = {
@@ -189,5 +190,40 @@ export async function getComplexNearest(
       schoolM: data.school_m,
       schoolName: data.school.name,
     },
+  }
+}
+
+export type GroupJeonseRatioResult =
+  { ok: true; row: JeonseRatioRow | null } | { ok: false; code: string }
+
+// 한 평형의 전세가율
+//   - 비율과 건수를 뷰의 한 행에서 함께 읽을 것
+//     - 뷰가 매매와 전월세의 창이 같을 때만 비율을 냄
+//   - 행이 없는 것은 오류가 아님
+export async function getGroupJeonseRatio(
+  supabase: SupabaseClient<Database>,
+  key: { aptSeq: string; groupId: string },
+): Promise<GroupJeonseRatioResult> {
+  const { data, error } = await supabase
+    .from('group_jeonse_ratio_view')
+    .select(
+      'jeonse_ratio,jeonse_count,trade_valid_count,window_start_ym,window_end_ym',
+    )
+    .eq('apt_seq', key.aptSeq)
+    .eq('group_id', key.groupId)
+    .maybeSingle()
+  if (error) return { ok: false, code: error.code || 'no_code' }
+  return {
+    ok: true,
+    row:
+      data === null
+        ? null
+        : {
+            ratio: data.jeonse_ratio,
+            jeonseCount: data.jeonse_count,
+            tradeValidCount: data.trade_valid_count,
+            windowStartYm: data.window_start_ym,
+            windowEndYm: data.window_end_ym,
+          },
   }
 }
