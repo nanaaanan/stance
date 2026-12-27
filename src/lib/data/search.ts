@@ -10,6 +10,7 @@ import {
   type SearchFilters,
   type SectionRequest,
 } from '@/lib/domain/search-query'
+import type { DistrictFloorRow } from '@/lib/domain/search-list'
 import type { Database } from '@/types/database.types'
 
 // 검색 목록의 한 줄
@@ -250,31 +251,30 @@ export async function isGroupWithin(
   return { ok: true, within: count > 0 }
 }
 
-export type FloorPriceResult =
-  { ok: true; priceManwon: number | null } | { ok: false; code: string }
+export type DistrictFloorRowsResult =
+  { ok: true; rows: DistrictFloorRow[] } | { ok: false; code: string }
 
-// 한 구에서 유효 거래가 있는 그룹의 최저가
-//   - side는 그룹의 가장 넓은 면적이 경계를 넘는지
-//   - 조건에 맞는 그룹이 없으면 null
-export async function getFloorPrice(
+// 구마다 유효 거래가 있는 그룹의 최저가를 조회 하나로 읽음
+//   - 경계의 양쪽을 DB 함수가 한번에 계산
+//   - 유효 거래가 있는 그룹이 없는 구는 행이 없음
+//   - 구마다 나눠 조회하는 꼴로 되돌리지 말 것
+//     - 그러면 캐시가 빈 순간에 요청 하나가 구 수의 두 배만큼 조회를 보냄
+export async function getDistrictFloorRows(
   supabase: SupabaseClient<Database>,
-  query: { sggCd: string; boundaryAreaM2: number; side: 'upTo' | 'above' },
-): Promise<FloorPriceResult> {
-  const base = supabase
-    .from('search_group_view')
-    .select('min_price')
-    .eq('sgg_cd', query.sggCd)
-    .gt('valid_count', 0)
-  const sided =
-    query.side === 'upTo'
-      ? base.lte('max_area', query.boundaryAreaM2)
-      : base.gt('max_area', query.boundaryAreaM2)
-  const { data, error } = await sided
-    .order('min_price', { ascending: true })
-    .limit(1)
-    .maybeSingle()
+  boundaryAreaM2: number,
+): Promise<DistrictFloorRowsResult> {
+  const { data, error } = await supabase.rpc('district_floor_prices', {
+    p_boundary_area: boundaryAreaM2,
+  })
   if (error) return { ok: false, code: error.code || 'no_code' }
-  return { ok: true, priceManwon: data?.min_price ?? null }
+  return {
+    ok: true,
+    rows: data.map((row) => ({
+      sggCd: row.sgg_cd,
+      upToBoundary: row.up_to_boundary,
+      aboveBoundary: row.above_boundary,
+    })),
+  }
 }
 
 export type DataAsOfResult =

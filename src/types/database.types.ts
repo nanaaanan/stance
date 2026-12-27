@@ -1103,6 +1103,14 @@ export type Database = {
         Args: { p_saved: Json; p_visits: Json }
         Returns: Json
       }
+      district_floor_prices: {
+        Args: { p_boundary_area: number }
+        Returns: {
+          above_boundary: number | null
+          sgg_cd: string
+          up_to_boundary: number | null
+        }[]
+      }
       refresh_complex_nearest: {
         Args: Record<PropertyKey, never>
         Returns: Json

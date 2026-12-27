@@ -878,8 +878,11 @@ commit;
 | `refresh_trade_stats()` | 실행 불가 | 실행 가능 |
 | `refresh_rent_stats()` | 실행 불가 | 실행 가능 |
 | `refresh_complex_nearest()` | 실행 불가 | 실행 가능 |
+| `district_floor_prices(numeric)` | 실행 가능 | 실행 가능 |
 
-네 함수는 PUBLIC, anon, authenticated의 실행 권한을 회수한 뒤 service_role에만 실행 권한을 준다. 갱신 함수는 소유자 권한(`security definer`)으로 실행하며 `search_path = ''`로 고정하고 본문의 테이블과 함수에 `public.`을, PostGIS의 함수와 연산자에 `extensions.`을 붙인다.
+`district_floor_prices`는 구마다의 최저 거래금액을 조회 하나로 돌려주는 읽기 함수다. 부른 역할의 권한(`security invoker`)으로 `search_group_view`를 읽는다.
+
+앞의 네 함수는 PUBLIC, anon, authenticated의 실행 권한을 회수한 뒤 service_role에만 실행 권한을 준다. 갱신 함수는 소유자 권한(`security definer`)으로 실행하며 `search_path = ''`로 고정하고 본문의 테이블과 함수에 `public.`을, PostGIS의 함수와 연산자에 `extensions.`을 붙인다.
 
 - RLS는 13개 테이블 모두 켠다. `user_budget`에는 자기 행만 허용하는 정책을 두고, `trade`/`rent`/`complex`/`complex_area`/`reb_complex`/`trade_group_stats`/`trade_complex_stats`/`rent_group_stats`/`place`/`complex_nearest`에 전체 읽기 정책을 둔다
 - `anon` 을 넣는 이유: 익명 세션 발급이 끝나기 전에 데이터를 요청하는 구간이 있고, 그때 역할은 `authenticated` 가 아니라 `anon` 이다

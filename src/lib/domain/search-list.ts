@@ -155,6 +155,34 @@ export const districtFloorsSchema = z.object({
 
 export type DistrictFloor = z.infer<typeof districtFloorSchema>
 
+export type DistrictFloorRow = {
+  sggCd: string
+  upToBoundary: number | null
+  aboveBoundary: number | null
+}
+
+// DB가 돌려준 구별 행을 구 목록의 순서와 수에 맞춤
+//   - DB는 유효 거래가 있는 구만 돌려줌
+//     - 목록에 있는데 행이 없는 구는 양쪽 다 거래 없음
+//   - 목록에 없는 구의 행은 버림
+//   - 같은 구가 두번 오면 null
+//     - 어느 값이 맞는지 알 수 없어 읽기 실패로 다룸
+export function fillDistrictFloors(
+  sggCds: readonly string[],
+  rows: readonly DistrictFloorRow[],
+): DistrictFloor[] | null {
+  const bySggCd = new Map<string, DistrictFloorRow>()
+  for (const row of rows) {
+    if (bySggCd.has(row.sggCd)) return null
+    bySggCd.set(row.sggCd, row)
+  }
+  return sggCds.map((sggCd) => ({
+    sggCd,
+    upToBoundary: bySggCd.get(sggCd)?.upToBoundary ?? null,
+    aboveBoundary: bySggCd.get(sggCd)?.aboveBoundary ?? null,
+  }))
+}
+
 // 응답에 구가 빠짐없이 한번씩 들어 있는지
 //   - 빠진 구를 드는 곳이 없는 구로 세면 안내하는 숫자가 틀림
 export function coversDistricts(
