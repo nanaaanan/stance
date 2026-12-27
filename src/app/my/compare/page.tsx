@@ -199,10 +199,12 @@ export default async function ComparePage({ searchParams }: Props) {
         ) : null}
         {/* 좁은 화면에서는 표만 옆으로 밀어 봄
             - tabIndex를 지우지 말 것
-            - 키보드만 쓰는 사람이 밀어 볼 방법이 없어짐 */}
+            - 키보드만 쓰는 사람이 밀어 볼 방법이 없어짐
+            - 이름을 바깥 section과 같게 두지 말 것
+            - 같은 이름의 영역이 둘이면 스크린 리더가 구분하지 못함 */}
         <div
           role="region"
-          aria-labelledby="compare-table"
+          aria-label="비교 표"
           tabIndex={0}
           className="overflow-x-auto"
         >
