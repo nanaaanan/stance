@@ -11,6 +11,7 @@ import {
   isoFromKstInput,
   isVisitId,
   kstInputFromIso,
+  missedUpdateReason,
   newVisitHref,
   parseNewVisitParams,
   quoteOnboarding,
@@ -24,6 +25,8 @@ import {
 const APT = '11680-1'
 const ID = '3f2b8c1e-5d4a-4b6f-9a1c-2e7d8f9a0b1c'
 const policy = config.regulation.cost
+// PostgREST가 주는 timestamptz 글자의 꼴
+const TOKEN = '2026-12-27T04:31:58.911427+00:00'
 
 const RESIDENCE: VisitAnswers = {
   viewpoint: 'residence',
@@ -133,9 +136,27 @@ describe('요청 본문', () => {
   })
 
   it.each([
-    ['기록 id와 답', { id: ID, answers: RESIDENCE }, true],
-    ['id가 uuid가 아님', { id: 'new', answers: RESIDENCE }, false],
-    ['단지를 함께 보냄', { id: ID, aptSeq: APT, answers: RESIDENCE }, false],
+    [
+      '기록 id, 표시, 답',
+      { id: ID, updatedAt: TOKEN, answers: RESIDENCE },
+      true,
+    ],
+    ['표시가 없음', { id: ID, answers: RESIDENCE }, false],
+    [
+      '표시가 시각 꼴이 아님',
+      { id: ID, updatedAt: '2026-12-27 04:31:58+00', answers: RESIDENCE },
+      false,
+    ],
+    [
+      'id가 uuid가 아님',
+      { id: 'new', updatedAt: TOKEN, answers: RESIDENCE },
+      false,
+    ],
+    [
+      '단지를 함께 보냄',
+      { id: ID, updatedAt: TOKEN, aptSeq: APT, answers: RESIDENCE },
+      false,
+    ],
   ])('고쳐쓰기: %s', (_name, body, ok) => {
     expect(visitUpdateSchema.safeParse(body).success).toBe(ok)
   })
@@ -144,6 +165,43 @@ describe('요청 본문', () => {
     expect(isVisitId(ID)).toBe(true)
     expect(isVisitId('new')).toBe(false)
     expect(isVisitId('')).toBe(false)
+  })
+})
+
+describe('missedUpdateReason', () => {
+  it('기록이 없으면 없는 기록이다', () => {
+    expect(missedUpdateReason(null, RESIDENCE)).toBe('not_found')
+  })
+
+  it('기록의 관점이 보낸 답의 관점과 다르면 없는 기록이다', () => {
+    expect(missedUpdateReason(ASSET, RESIDENCE)).toBe('not_found')
+  })
+
+  it('저장된 답이 보낸 답과 같으면 겹침이 아니다', () => {
+    expect(missedUpdateReason({ ...RESIDENCE }, RESIDENCE)).toBe('same')
+    expect(missedUpdateReason({ ...ASSET }, ASSET)).toBe('same')
+  })
+
+  it('방문 시각은 표기가 달라도 같은 시각이면 같다', () => {
+    const stored = { ...RESIDENCE, visitedAt: '2026-12-26T05:30:00+00:00' }
+    expect(missedUpdateReason(stored, RESIDENCE)).toBe('same')
+  })
+
+  it.each([
+    ['글', { ...RESIDENCE, memo: '북향' }],
+    ['고른 값', { ...RESIDENCE, slope: 'steep' as const }],
+    ['방문 시각', { ...RESIDENCE, visitedAt: '2026-12-26T14:31:00+09:00' }],
+    ['비운 방문 시각', { ...RESIDENCE, visitedAt: null }],
+    ['비운 답', { ...RESIDENCE, floor: null }],
+  ])('%s이 다르면 겹침이다', (_name, stored) => {
+    expect(missedUpdateReason(stored, RESIDENCE)).toBe('conflict')
+    expect(missedUpdateReason(RESIDENCE, stored)).toBe('conflict')
+  })
+
+  it('자산 관점의 칸이 다르면 겹침이다', () => {
+    expect(missedUpdateReason({ ...ASSET, negoManwon: 3000 }, ASSET)).toBe(
+      'conflict',
+    )
   })
 })
 

@@ -903,6 +903,7 @@ export type Database = {
           slope: string | null
           snapshot_data: Json
           stress_answer: string | null
+          updated_at: string
           user_id: string
           viewpoint: string
           viewpoint_same: boolean | null
@@ -928,6 +929,7 @@ export type Database = {
           slope?: string | null
           snapshot_data: Json
           stress_answer?: string | null
+          updated_at?: string
           user_id?: string
           viewpoint: string
           viewpoint_same?: boolean | null
@@ -952,6 +954,7 @@ export type Database = {
           slope?: string | null
           snapshot_data?: Json
           stress_answer?: string | null
+          updated_at?: string
           user_id?: string
           viewpoint?: string
           viewpoint_same?: boolean | null

@@ -133,8 +133,13 @@ export const visitCreateSchema = z.strictObject({
   answers: visitAnswersSchema,
 })
 
+// 답 고쳐쓰기 요청의 본문
+//   - updatedAt은 기록을 읽을 때 서버가 준 글자 그대로
+//     - 선택값으로 바꾸지 말 것
+//     - 없는 요청을 받으면 다른 곳의 저장을 말없이 덮는 길이 남음
 export const visitUpdateSchema = z.strictObject({
   id: z.uuid(),
+  updatedAt: z.iso.datetime({ offset: true }),
   answers: visitAnswersSchema,
 })
 
@@ -226,6 +231,37 @@ export function answersFromRow(row: AnswerRow): VisitAnswers | null {
         },
   )
   return parsed.success ? parsed.data : null
+}
+
+// 고쳐쓰기가 한 행도 바꾸지 못한 까닭
+//   - stored는 그 뒤에 다시 읽은 기록의 답이고 기록이 없으면 null
+//   - 기록의 관점이 보낸 답의 관점과 다르면 없는 기록으로 답함
+//   - 저장된 답이 보낸 답과 같으면 덮을 것이 없어 겹침으로 보지 않음
+//     - 저장은 됐는데 응답을 받지 못한 탭이 다시 누른 경우
+//   - 방문 시각은 글자로 견주지 말 것
+//     - 보낸 값은 +09:00이고 읽은 값은 +00:00
+//     - 밀리초 아래는 견주지 않음
+//     - 화면은 분 단위로만 보냄
+export function missedUpdateReason(
+  stored: VisitAnswers | null,
+  sent: VisitAnswers,
+): 'not_found' | 'same' | 'conflict' {
+  if (stored === null || stored.viewpoint !== sent.viewpoint) {
+    return 'not_found'
+  }
+  const instant = (iso: string | null) =>
+    iso === null ? null : Date.parse(iso)
+  const before: Record<string, unknown> = {
+    ...answerColumns(stored),
+    visited_at: instant(stored.visitedAt),
+  }
+  const after: Record<string, unknown> = {
+    ...answerColumns(sent),
+    visited_at: instant(sent.visitedAt),
+  }
+  return Object.keys(after).every((name) => before[name] === after[name])
+    ? 'same'
+    : 'conflict'
 }
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000

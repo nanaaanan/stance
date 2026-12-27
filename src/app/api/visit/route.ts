@@ -139,10 +139,30 @@ export async function POST(request: Request) {
 
 // 답 고쳐쓰기
 //   - 단지, 표시그룹, 관점, 저장 당시 값은 바뀌지 않음
+//   - 브라우저가 읽을 때 받은 표시를 함께 보냄
 export async function PATCH(request: Request) {
   return handle(request, visitUpdateSchema, async (supabase, userId, body) => {
-    const result = await updateVisit(supabase, userId, body.id, body.answers)
-    if (result.ok) return Response.json({ ok: true }, { headers: NO_STORE })
+    const result = await updateVisit(
+      supabase,
+      userId,
+      body.id,
+      body.updatedAt,
+      body.answers,
+    )
+    // 다음 저장이 쓸 새 표시를 함께 돌려줌
+    if (result.ok) {
+      return Response.json(
+        { ok: true, updatedAt: result.updatedAt },
+        { headers: NO_STORE },
+      )
+    }
+    // 읽은 뒤 다른 곳에서 고쳐진 기록은 덮지 않고 지금의 표시를 알림
+    if ('updatedAt' in result) {
+      return Response.json(
+        { error: 'conflict', updatedAt: result.updatedAt },
+        { status: 409, headers: NO_STORE },
+      )
+    }
     if (result.code === 'not_found') return fail('not_found', 404)
     console.error('임장 기록 고쳐쓰기 실패:', result.code)
     return fail('save_failed', 500)
