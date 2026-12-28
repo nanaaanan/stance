@@ -197,25 +197,27 @@ jobs:
       # persist-credentials 기본값 true 유지
       #   - 토큰이 .git/config 에 남아야 push 인증 가능
       - uses: actions/checkout@v7
-      - name: 주 1회 last-run 갱신
+      - name: 30일마다 last-run 갱신
         run: |
           set -euo pipefail
 
           STAMP=data/last-run.txt
-          # 필요 최소치는 60일에 1커밋. 커밋 히스토리 오염을 피해 주 1회로 제한
-          INTERVAL=$((7 * 24 * 3600))
+          # 60일간 저장소 활동이 없으면 스케줄 워크플로가 꺼짐
+          #   - 30일이면 push가 한 번 실패해도 다음 날 재시도할 여유 30일
+          #   - 판정은 매일, 커밋만 30일 간격
+          INTERVAL=$((30 * 24 * 3600))
           NOW=$(date -u +%s)
 
           # 판정 불가는 전부 '갱신해야 함' 으로 처리 (fail-open)
-          #   - 파일 없음과 형식 깨짐을 같은 경로로 합침
+          #   - 파일 없음, 형식 깨짐, 지금보다 뒤의 시각을 같은 경로로 합침
           #   - 커밋 1개가 더 생기는 비용 << keepalive 를 놓쳐 워크플로가 죽는 비용
           PREV=""
           if [ -f "$STAMP" ]; then
             PREV=$(date -u -d "$(cat "$STAMP")" +%s 2>/dev/null || true)
           fi
 
-          if [ -n "$PREV" ] && [ "$((NOW - PREV))" -lt "$INTERVAL" ]; then
-            echo "마지막 갱신 이후 $((NOW - PREV))초 경과. 7일 미만이므로 커밋 생략"
+          if [ -n "$PREV" ] && [ "$PREV" -le "$NOW" ] && [ "$((NOW - PREV))" -lt "$INTERVAL" ]; then
+            echo "마지막 갱신 이후 $((NOW - PREV))초 경과. 30일 미만이므로 커밋 생략"
             exit 0
           fi
 
