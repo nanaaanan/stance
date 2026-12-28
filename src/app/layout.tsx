@@ -9,8 +9,17 @@ import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
 
 export const metadata: Metadata = {
+  // 공유 이미지 주소를 절대 주소로 만드는 기준
+  metadataBase: new URL('https://stances.kr'),
   title: 'stance',
   description: '집을 찾는 순서를 거꾸로',
+  // 제목과 설명은 위 값을 물려받음
+  //   - 이미지는 opengraph-image 파일이 채움
+  openGraph: {
+    type: 'website',
+    siteName: 'stance',
+    locale: 'ko_KR',
+  },
 }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
