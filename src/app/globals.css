@@ -48,6 +48,10 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-brand-turquoise: var(--stance-turquoise);
+  --color-brand-pupil: var(--stance-pupil);
+  --color-brand-navy: var(--stance-navy);
+  --color-brand-white: var(--stance-white);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -58,6 +62,13 @@
 }
 
 :root {
+  /* 로고에 쓰인 브랜드 색
+     - 값 변경 금지
+     - 눈동자와 워드마크의 어두운 색은 서로 다른 색 */
+  --stance-turquoise: #00acac;
+  --stance-pupil: #142c2d;
+  --stance-navy: #041b31;
+  --stance-white: #ffffff;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
