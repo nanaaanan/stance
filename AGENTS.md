@@ -29,7 +29,7 @@ npm run test:mutation   # Stryker. 뮤테이션 스코어가 70 아래면 실패
 ## 디렉토리
 
 ```
-src/app/                  라우트 (/, /onboarding, /onboarding/result, /search, /complex/[id], /my, /my/visit/[id], /my/compare)
+src/app/                  라우트 (/, /onboarding, /onboarding/result, /search, /complex/[id], /my, /my/visits, /my/visit/[id], /my/compare)
 src/components/           UI 컴포넌트
 src/lib/domain/           순수 함수 (부수효과 없음) = 단위 테스트 대상
 src/lib/data/             Supabase 접근. 쿼리는 전부 여기로

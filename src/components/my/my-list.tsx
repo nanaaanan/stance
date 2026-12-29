@@ -18,18 +18,18 @@ import { COMPARE_FORM_ID, CompareForm } from './compare-form'
 function RowActions({ row, comparable }: { row: MyRow; comparable: boolean }) {
   const { item } = row
   return (
-    <div className="flex flex-wrap items-center gap-2 pt-1">
+    <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2 pt-2">
       {item.example ? <FactBadge>예시</FactBadge> : null}
-      {item.visit !== null ? <FactBadge>임장 기록 있음</FactBadge> : null}
+      {item.visit !== null ? <FactBadge tone="on">임장 기록 있음</FactBadge> : null}
       {item.savedAt === null ? <FactBadge>저장 해제</FactBadge> : null}
       {item.visit !== null && comparable ? (
-        <label className="tap-area flex items-center gap-1.5 text-sm">
+        <label className="tap-area flex cursor-pointer items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
             name={COMPARE_PARAM}
             value={item.visit.id}
             form={COMPARE_FORM_ID}
-            className="size-4"
+            className="choice-check size-5"
           />
           <span className="sr-only">{row.aptName}</span>
           비교에 넣기
@@ -60,6 +60,7 @@ function RowActions({ row, comparable }: { row: MyRow; comparable: boolean }) {
         initialSaved={item.savedAt !== null}
         saveLabel={item.savedAt === null ? '다시 저장' : '저장'}
         refreshOnChange
+        help="list"
       />
     </div>
   )
@@ -76,9 +77,9 @@ function PlainCard({
 }) {
   const { item } = row
   return (
-    <li className="relative flex flex-col gap-2 rounded-lg border p-4">
+    <li className="relative flex flex-col gap-2 rounded-3xl bg-card p-5 hover:bg-grey-50 md:p-7">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h3 className="truncate text-base font-semibold">
+        <h3 className="truncate text-lg font-bold">
           <Link
             href={detailHref(item.aptSeq, {
               // 표시그룹 없이 저장한 곳은 그 밖의 면적 탭으로 보냄
@@ -130,7 +131,7 @@ export function MyList({
     <div className="flex flex-col gap-3">
       {comparable ? <CompareForm /> : null}
       {stale ? (
-        <p className="rounded-md bg-muted px-3 py-2 text-sm">
+        <p className="rounded-2xl bg-card px-5 py-4 text-sm">
           가격과 거래건수는 지난 갱신 때의 값입니다. 이번 달 갱신이 아직
           반영되지 않았습니다.
         </p>

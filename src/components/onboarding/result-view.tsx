@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { JourneyPosition } from '@/components/journey-position'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -135,7 +136,7 @@ export function ResultView({ preview }: { preview: ReactNode }) {
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="text-2xl font-bold outline-none"
+        className="rise mb-2 text-2xl font-bold outline-none"
       >
         진단 결과
       </h1>
@@ -146,7 +147,7 @@ export function ResultView({ preview }: { preview: ReactNode }) {
         onChoose={choose}
       />
       {uploadFailed ? (
-        <p role="alert" className="text-sm">
+        <p role="alert" className="rounded-2xl bg-card px-5 py-4 text-sm">
           관점을 서버에 저장하지 못했습니다. 다른 기기에서는 이 관점이 보이지
           않습니다.
         </p>
@@ -156,30 +157,42 @@ export function ResultView({ preview }: { preview: ReactNode }) {
       ) : (
         <NoLoanSection request={request} result={result} />
       )}
-      {preview}
+      {result.maxPriceManwon > 0 ? (
+        <CostSection priceManwon={result.maxPriceManwon} />
+      ) : null}
       <JourneySection
         direction={direction}
         bindingConstraint={result.bindingConstraint}
       />
-      {result.maxPriceManwon > 0 ? (
-        <CostSection priceManwon={result.maxPriceManwon} />
-      ) : null}
+      {preview}
       <AssumptionSection result={result} />
-      <div className="flex flex-col gap-3">
-        {result.maxPriceManwon > 0 ? (
-          <Link href="/search" className={buttonVariants({ size: 'lg' })}>
-            {result.loanManwon > 0
-              ? '이 예산으로 단지 보기'
-              : '보유 현금만으로 대출 없이 단지 탐색하러 가기'}
+      {result.maxPriceManwon > 0 ? (
+        <>
+          <Link
+            href={stepHref(BUDGET_STEP)}
+            className="tap-area mt-3 inline-flex items-center gap-0.5 self-center text-sm font-semibold text-primary-soft-foreground"
+          >
+            자금 정보 다시 입력
+            <ChevronRight aria-hidden className="size-4" />
           </Link>
-        ) : null}
-        <Link
-          href={stepHref(BUDGET_STEP)}
-          className={buttonVariants({ variant: 'outline', size: 'lg' })}
-        >
-          자금 정보 다시 입력
-        </Link>
-      </div>
+          <div className="bottom-cta flex flex-col [--cta-bg:var(--surface)] md:mt-3">
+            <Link href="/search" className={buttonVariants({ size: 'lg' })}>
+              {result.loanManwon > 0
+                ? '이 예산으로 단지 보기'
+                : '보유 현금만으로 대출 없이 단지 탐색하러 가기'}
+            </Link>
+          </div>
+        </>
+      ) : (
+        <div className="bottom-cta flex flex-col [--cta-bg:var(--surface)] md:mt-3">
+          <Link
+            href={stepHref(BUDGET_STEP)}
+            className={buttonVariants({ size: 'lg' })}
+          >
+            자금 정보 다시 입력
+          </Link>
+        </div>
+      )}
     </>
   )
 }
@@ -215,22 +228,21 @@ function ViewpointSection({
     return (
       <section
         aria-labelledby="result-viewpoint"
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-5 rounded-3xl bg-card p-5 md:p-7"
       >
         <div className="flex flex-col gap-2">
-          <h2 id="result-viewpoint" className="text-lg font-semibold">
+          <h2 id="result-viewpoint" className="text-lg font-bold">
             어느 관점으로 볼지 골라 주세요
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-sub-foreground">
             {manualChoiceReason(diagnosis)} 나중에 언제든 바꿀 수 있습니다.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-2.5">
           {(['residence', 'asset'] as const).map((lean) => (
             <Button
               key={lean}
               type="button"
-              size="lg"
               variant="outline"
               onClick={() => onChoose(lean)}
             >
@@ -245,7 +257,7 @@ function ViewpointSection({
   return (
     <section
       aria-labelledby="result-viewpoint"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-card p-5 md:px-7"
     >
       {/* 바꾸는 버튼을 누르면 문장이 바뀌므로 바뀐 내용을 읽어 줌 */}
       <h2
@@ -253,7 +265,7 @@ function ViewpointSection({
         ref={headingRef}
         tabIndex={-1}
         aria-live="polite"
-        className="text-sm outline-none"
+        className="text-base font-medium outline-none"
       >
         현재 <strong>{LEAN_LABELS[direction]} 관점</strong>으로 보고 있습니다
       </h2>
@@ -302,11 +314,16 @@ function AmountList({
   rows: readonly (readonly [string, number])[]
 }) {
   return (
-    <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
+    <dl className="flex flex-col">
       {rows.map(([label, manwon]) => (
-        <div key={label} className="contents">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="text-right tabular-nums">{formatManwon(manwon)}</dd>
+        <div
+          key={label}
+          className="flex items-baseline justify-between gap-4 py-2.5"
+        >
+          <dt className="text-sm text-sub-foreground">{label}</dt>
+          <dd className="text-right font-semibold tabular-nums">
+            {formatManwon(manwon)}
+          </dd>
         </div>
       ))}
     </dl>
@@ -322,14 +339,23 @@ function BudgetSection({
 }) {
   const [constraint, consequence] = BINDING_TEXT[result.bindingConstraint]
   return (
-    <section aria-labelledby="result-budget" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 id="result-budget" className="text-sm text-muted-foreground">
-          검토 가능한 금액
-        </h2>
-        <p className="text-3xl font-semibold tabular-nums">
-          {formatManwon(result.maxPriceManwon)}
-        </p>
+    <section
+      aria-labelledby="result-budget"
+      className="rise flex flex-col gap-4 rounded-3xl bg-card p-5 md:p-7"
+      style={{ '--i': 1 } as React.CSSProperties}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2
+            id="result-budget"
+            className="text-sm font-medium text-sub-foreground"
+          >
+            검토 가능한 금액
+          </h2>
+          <p className="text-4xl font-bold tabular-nums">
+            {formatManwon(result.maxPriceManwon)}
+          </p>
+        </div>
       </div>
       <AmountList
         rows={[
@@ -337,7 +363,7 @@ function BudgetSection({
           ['대출', result.loanManwon],
         ]}
       />
-      <p className="text-sm">
+      <p className="rounded-2xl bg-muted px-5 py-4 text-sm text-sub-foreground">
         {constraint}
         <br />
         {consequence}
@@ -374,11 +400,17 @@ function NoLoanSection({
   result: BudgetResponse
 }) {
   return (
-    <section aria-labelledby="result-budget" className="flex flex-col gap-4">
-      <h2 id="result-budget" className="text-lg font-semibold">
+    <section
+      aria-labelledby="result-budget"
+      className="rise flex flex-col gap-4 rounded-3xl bg-card p-5 md:p-7"
+      style={{ '--i': 1 } as React.CSSProperties}
+    >
+      <h2 id="result-budget" className="text-lg font-bold">
         현재 입력해 주신 재정 조건 하에서는 대출 실행에 제한이 발생합니다
       </h2>
-      <p className="text-sm">{noLoanReason(request, result)}</p>
+      <p className="text-sm text-sub-foreground">
+        {noLoanReason(request, result)}
+      </p>
       {result.maxPriceManwon > 0 ? (
         <AmountList
           rows={[['보유 현금으로 검토 가능한 금액', result.maxPriceManwon]]}
@@ -430,7 +462,9 @@ function JourneySection({
       details={details}
     >
       {position.current === null ? null : (
-        <p className="text-sm">다음: {NEXT_ACTIONS[position.current]}</p>
+        <p className="rounded-2xl bg-muted px-5 py-4 text-sm font-medium">
+          다음: {NEXT_ACTIONS[position.current]}
+        </p>
       )}
     </JourneyPosition>
   )
@@ -450,9 +484,13 @@ function CostSection({ priceManwon }: { priceManwon: number }) {
     cost,
   )
   return (
-    <section aria-labelledby="result-cost" className="flex flex-col gap-4">
+    <section
+      aria-labelledby="result-cost"
+      className="rise flex flex-col gap-4 rounded-3xl bg-card p-5 md:p-7"
+      style={{ '--i': 2 } as React.CSSProperties}
+    >
       <div className="flex flex-col gap-1">
-        <h2 id="result-cost" className="text-lg font-semibold">
+        <h2 id="result-cost" className="text-lg font-bold">
           {formatManwon(priceManwon)}짜리 집을 살 때 따로 드는 법정 비용
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -469,7 +507,7 @@ function CostSection({ priceManwon }: { priceManwon: number }) {
       />
       <ul
         role="list"
-        className="flex flex-col gap-1 text-sm text-muted-foreground"
+        className="flex flex-col gap-1.5 text-xs text-muted-foreground"
       >
         <li>
           전용면적 {AREA_LIMIT}㎡를 넘는 집은 농어촌특별세{' '}
@@ -490,14 +528,14 @@ function AssumptionSection({ result }: { result: BudgetResponse }) {
   return (
     <section
       aria-labelledby="result-assumption"
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-3 rounded-3xl bg-card p-5 md:p-7"
     >
-      <h2 id="result-assumption" className="text-lg font-semibold">
+      <h2 id="result-assumption" className="text-lg font-bold">
         계산에 쓴 가정
       </h2>
       <ul
         role="list"
-        className="flex flex-col gap-1 text-sm text-muted-foreground"
+        className="flex flex-col gap-1.5 text-sm text-sub-foreground"
       >
         <li>
           금리 연 {mortgageRate.ratePercent}% ({mortgageRate.product},{' '}
@@ -516,7 +554,7 @@ function AssumptionSection({ result }: { result: BudgetResponse }) {
         <li>{result.asOf} 기준으로 계산했습니다.</li>
       </ul>
       {result.stressRateInPeriod ? null : (
-        <p className="rounded-lg bg-muted px-4 py-3 text-sm">
+        <p className="rounded-2xl bg-muted px-5 py-4 text-sm">
           스트레스 금리 {loan.stressRate.percent}%p의 적용 기간(
           {loan.stressRate.periodEnd}까지)이 지났습니다. 새 값이 반영되기 전의
           값으로 계산했습니다.

@@ -15,11 +15,11 @@ export const TypeScale: Story = {
     <dl className="flex flex-col gap-6">
       <div>
         <dt className="text-xs text-muted-foreground">화면의 큰 숫자</dt>
-        <dd className="text-3xl font-semibold tabular-nums">10억 5000만원</dd>
+        <dd className="text-3xl font-bold tabular-nums">10억 5000만원</dd>
       </div>
       <div>
         <dt className="text-xs text-muted-foreground">카드의 가격 범위</dt>
-        <dd className="text-lg font-semibold tabular-nums">
+        <dd className="text-lg font-bold tabular-nums">
           9억 8000만원 ~ 10억 2000만원
         </dd>
       </div>

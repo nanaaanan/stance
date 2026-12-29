@@ -13,6 +13,9 @@ export type ComplexHeader = {
   // 명부에 못 붙었거나 여러 단지가 한 명부를 나눠 쓰면 null
   households: number | null
   approvalDate: string | null
+  // 좌표를 찾지 못한 단지는 null
+  lat: number | null
+  lon: number | null
 }
 
 export type ComplexHeaderResult =
@@ -29,7 +32,7 @@ export async function getComplexHeader(
   const [complex, registry] = await Promise.all([
     supabase
       .from('complex')
-      .select('apt_seq,apt_nm,sgg_cd')
+      .select('apt_seq,apt_nm,sgg_cd,lat,lon')
       .eq('apt_seq', aptSeq)
       .maybeSingle(),
     supabase
@@ -53,6 +56,8 @@ export async function getComplexHeader(
       sggCd: complex.data.sgg_cd,
       households: registry.data?.households ?? null,
       approvalDate: registry.data?.approval_date ?? null,
+      lat: complex.data.lat,
+      lon: complex.data.lon,
     },
   }
 }

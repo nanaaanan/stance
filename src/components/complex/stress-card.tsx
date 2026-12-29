@@ -1,5 +1,6 @@
 'use client'
 
+import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useId } from 'react'
 import { useViewpoint } from '@/components/search/use-viewpoint'
@@ -90,8 +91,8 @@ function AmountInput({
       ? AMOUNT_ERROR_MESSAGES[parsed.reason]
       : null
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-sm font-semibold text-sub-foreground">
         {label}
       </label>
       <div className="flex items-center gap-2">
@@ -104,9 +105,9 @@ function AmountInput({
           onChange={(event) => onChange(event.target.value)}
           aria-describedby={`${id}-unit ${id}-note`}
           aria-invalid={error !== null}
-          className="h-10 w-full rounded-lg border border-input bg-background px-3 text-right tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+          className="h-14 w-full rounded-2xl border border-input bg-background px-4 text-right text-base font-semibold tabular-nums outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25 aria-invalid:border-destructive"
         />
-        <span id={`${id}-unit`} className="shrink-0 text-sm">
+        <span id={`${id}-unit`} className="shrink-0 text-base font-semibold">
           만원
         </span>
       </div>
@@ -135,12 +136,17 @@ function Row({
   stressed: string
 }) {
   return (
-    <tr className="border-t">
-      <th scope="row" className="py-2 pr-3 text-left font-normal">
+    <tr className="border-t border-border">
+      <th
+        scope="row"
+        className="h-11 text-left font-normal text-sub-foreground"
+      >
         {label}
       </th>
-      <td className="py-2 pr-3 text-right tabular-nums">{now}</td>
-      <td className="py-2 text-right font-semibold tabular-nums">{stressed}</td>
+      <td className="h-11 pl-2 text-right tabular-nums">{now}</td>
+      <td className="h-11 pl-2 text-right font-bold tabular-nums">
+        {stressed}
+      </td>
     </tr>
   )
 }
@@ -162,29 +168,30 @@ export function StressCardView({
 }) {
   if (budget.state === 'unset') {
     return (
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <p className="text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="text-sm text-sub-foreground">
           {describeDataState({ kind: 'budget_unset' }).message}
         </p>
         <Link
           href="/onboarding"
-          className="tap-area text-sm font-medium underline underline-offset-4"
+          className="tap-area pressable inline-flex items-center gap-0.5 text-sm font-semibold text-primary-soft-foreground"
         >
           예산 계산하기
+          <ChevronRight aria-hidden className="size-4" />
         </Link>
       </div>
     )
   }
   if (budget.state === 'failed') {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-sub-foreground">
         저장한 예산을 불러오지 못해 상환 부담을 계산하지 않았습니다.
       </p>
     )
   }
   if (basis.state === 'unavailable') {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-sub-foreground">
         거래를 불러오지 못해 상환 부담을 계산하지 않았습니다. 잠시 뒤 새로 고쳐
         주세요.
       </p>
@@ -192,7 +199,7 @@ export function StressCardView({
   }
   if (basis.state === 'none') {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-sub-foreground">
         이 평형에 기준으로 삼을 유효한 거래가 없어 상환 부담을 계산하지
         않았습니다.
       </p>
@@ -201,7 +208,7 @@ export function StressCardView({
 
   const total = basis.priceManwon + basis.costManwon
   const basisLine = (
-    <p className="text-sm text-muted-foreground tabular-nums">
+    <p className="text-sm text-sub-foreground tabular-nums">
       {basis.groupName}의 가장 최근 유효 거래 {formatManwon(basis.priceManwon)}{' '}
       ({formatDealDate(basis.dealDate)} 계약)을 기준으로 했습니다.
     </p>
@@ -210,7 +217,7 @@ export function StressCardView({
   //   - 그보다 큰 총액은 규제 안에서 빌릴 수 없는 돈이라 상환을 계산하지 않음
   if (total > budget.maxPriceManwon) {
     return (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2">
         {basisLine}
         <p className="text-sm tabular-nums">
           부대비용을 더한 {formatManwon(total)}이 검토 가능한 금액{' '}
@@ -239,9 +246,9 @@ export function StressCardView({
       : null
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {basisLine}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <AmountInput
           label="연소득"
           hint="이 화면의 계산에만 쓰고 저장하지 않습니다."
@@ -260,7 +267,7 @@ export function StressCardView({
             - 내용과 함께 새로 생긴 영역은 읽어 주지 않는 보조기기가 있음 */}
       <div aria-live="polite">
         {result === null ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="rounded-2xl bg-muted px-5 py-4 text-sm text-muted-foreground">
             두 값을 넣으면 월 상환액과 가격 {scenario.priceDropPercent}% 하락,
             금리 {scenario.rateRisePercentPoint}%p 상승 때의 변화를 보여
             드립니다.
@@ -271,52 +278,68 @@ export function StressCardView({
             금액입니다.
           </p>
         ) : (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm tabular-nums">
-              대출 {formatManwon(result.loanManwon)}, 월 상환액{' '}
-              {formatMonthly(result.now.monthlyManwon, formatManwon)}
-              {result.incomeSharePercent !== null
-                ? ` (한 해 상환액은 연소득의 ${result.incomeSharePercent}%)`
-                : null}
-            </p>
-            <LensNoteView notes={SHARE_NOTES} lean={lean} />
-            <table className="w-full text-sm">
-              <caption className="pb-2 text-left text-sm text-muted-foreground">
-                가격 {scenario.priceDropPercent}% 하락, 금리{' '}
-                {scenario.rateRisePercentPoint}%p 상승 때
-              </caption>
-              <thead>
-                <tr className="text-muted-foreground">
-                  <td />
-                  <th scope="col" className="pr-3 pb-1 text-right font-normal">
-                    지금
-                  </th>
-                  <th scope="col" className="pb-1 text-right font-normal">
-                    나빠지면
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <Row
-                  label="월 상환액"
-                  now={formatMonthly(result.now.monthlyManwon, formatManwon)}
-                  stressed={formatMonthly(
-                    result.stressed.monthlyManwon,
-                    formatManwon,
-                  )}
-                />
-                <Row
-                  label="담보 대비 대출"
-                  now={`${result.now.loanToValuePercent}%`}
-                  stressed={`${result.stressed.loanToValuePercent}%`}
-                />
-                <Row
-                  label="상환 구조"
-                  now={STRUCTURE_LABELS[result.now.structure]}
-                  stressed={STRUCTURE_LABELS[result.stressed.structure]}
-                />
-              </tbody>
-            </table>
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <p className="text-base break-keep tabular-nums">
+                대출{' '}
+                <span className="text-lg font-bold whitespace-nowrap tabular-nums">
+                  {formatManwon(result.loanManwon)}
+                </span>
+                , 월 상환액{' '}
+                <span className="text-lg font-bold whitespace-nowrap tabular-nums">
+                  {formatMonthly(result.now.monthlyManwon, formatManwon)}
+                </span>
+                {result.incomeSharePercent !== null
+                  ? ` (한 해 상환액은 연소득의 ${result.incomeSharePercent}%)`
+                  : null}
+              </p>
+              <LensNoteView notes={SHARE_NOTES} lean={lean} />
+            </div>
+            <div className="rounded-2xl bg-muted px-3.5 py-3 md:px-5 md:py-4">
+              <table className="w-full table-fixed text-sm">
+                <caption className="pb-2 text-left text-sm font-semibold text-sub-foreground">
+                  가격 {scenario.priceDropPercent}% 하락, 금리{' '}
+                  {scenario.rateRisePercentPoint}%p 상승 때
+                </caption>
+                <thead>
+                  <tr className="text-muted-foreground">
+                    <td className="w-[40%]" />
+                    <th
+                      scope="col"
+                      className="w-[30%] pb-2 text-right font-normal"
+                    >
+                      지금
+                    </th>
+                    <th
+                      scope="col"
+                      className="w-[30%] pb-2 text-right font-normal"
+                    >
+                      나빠지면
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <Row
+                    label="월 상환액"
+                    now={formatMonthly(result.now.monthlyManwon, formatManwon)}
+                    stressed={formatMonthly(
+                      result.stressed.monthlyManwon,
+                      formatManwon,
+                    )}
+                  />
+                  <Row
+                    label="담보 대비 대출"
+                    now={`${result.now.loanToValuePercent}%`}
+                    stressed={`${result.stressed.loanToValuePercent}%`}
+                  />
+                  <Row
+                    label="상환 구조"
+                    now={STRUCTURE_LABELS[result.now.structure]}
+                    stressed={STRUCTURE_LABELS[result.stressed.structure]}
+                  />
+                </tbody>
+              </table>
+            </div>
             {choseLimit ? (
               <p className="text-sm">
                 {limitAnswerSentence(result, formatManwon)}

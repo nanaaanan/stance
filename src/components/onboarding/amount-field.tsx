@@ -35,10 +35,10 @@ export function AmountField({
           //   - 화면을 보지 않는 사람에게 만원 단위가 전달되는 길은 여기뿐
           aria-describedby={`${unitId} ${hintId} ${errorMessage ? errorId : readbackId}`}
           aria-invalid={Boolean(errorMessage)}
-          className="h-12 w-full rounded-lg border border-input bg-background px-4 text-right text-lg tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+          className="h-16 w-full rounded-2xl border border-input bg-background px-5 text-right text-2xl font-bold tabular-nums caret-primary outline-none transition-shadow focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25 aria-invalid:border-destructive"
           {...registration}
         />
-        <span id={unitId} className="shrink-0 text-lg">
+        <span id={unitId} className="shrink-0 text-lg font-semibold">
           만원
         </span>
       </div>
@@ -50,7 +50,11 @@ export function AmountField({
           {errorMessage}
         </p>
       ) : (
-        <p id={readbackId} aria-live="polite" className="min-h-5 text-sm">
+        <p
+          id={readbackId}
+          aria-live="polite"
+          className="min-h-6 text-base font-semibold"
+        >
           {readback}
         </p>
       )}

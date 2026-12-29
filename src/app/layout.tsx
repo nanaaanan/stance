@@ -7,6 +7,7 @@ import './globals.css'
 import { AuthBootstrap } from '@/components/auth-bootstrap'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
+import { TabBar } from '@/components/tab-bar'
 
 export const metadata: Metadata = {
   // 공유 이미지 주소를 절대 주소로 만드는 기준
@@ -25,11 +26,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="ko">
-      <body className="flex min-h-dvh flex-col">
+      <body className="flex min-h-dvh flex-col pb-(--tab-bar-h)">
         <AuthBootstrap />
         <SiteHeader />
         <main className="flex-1">{children}</main>
         <SiteFooter />
+        <TabBar />
       </body>
     </html>
   )

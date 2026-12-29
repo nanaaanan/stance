@@ -225,7 +225,7 @@ export function AccountLink() {
   if (account.kind === 'anonymous' && CLIENT_ID === undefined) return null
 
   const frame =
-    'flex flex-col gap-3 rounded-lg bg-muted px-4 py-3 text-sm outline-none'
+    'flex flex-col gap-3 rounded-3xl bg-card p-5 text-sm outline-none md:px-7'
 
   if (account.kind === 'google') {
     return (
@@ -238,7 +238,7 @@ export function AccountLink() {
         <h2 id="my-account" className="sr-only">
           계정
         </h2>
-        <p aria-live="polite">
+        <p aria-live="polite" className="empty:-mb-3">
           {status === 'linked'
             ? '연결했습니다. 저장과 기록은 그대로입니다.'
             : null}
@@ -247,7 +247,7 @@ export function AccountLink() {
             : null}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 break-all">
+          <p className="min-w-0 font-medium break-all">
             {account.email === null
               ? '구글 계정에 연결돼 있습니다.'
               : `${account.email} 계정에 연결돼 있습니다.`}
@@ -305,19 +305,23 @@ export function AccountLink() {
           </div>
         </>
       ) : (
-        <>
-          <p>구글 계정에 연결하면 기기를 바꿔도 저장과 기록을 이어 씁니다.</p>
-          <p aria-live="polite">
-            {status === 'working' ? '연결하는 중입니다.' : null}
-            {status === 'failed'
-              ? '연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
-              : null}
-            {scriptFailed
-              ? '구글 버튼을 불러오지 못했습니다. 광고 차단을 끄고 새로 고쳐 주세요.'
-              : null}
-          </p>
-          <div ref={buttonSlot} className="min-h-10" />
-        </>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
+          <div className="flex flex-col gap-1">
+            <p className="text-base font-semibold text-balance">
+              구글 계정에 연결하면 기기를 바꿔도 저장과 기록을 이어 씁니다.
+            </p>
+            <p aria-live="polite" className="text-sub-foreground empty:hidden">
+              {status === 'working' ? '연결하는 중입니다.' : null}
+              {status === 'failed'
+                ? '연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
+                : null}
+              {scriptFailed
+                ? '구글 버튼을 불러오지 못했습니다. 광고 차단을 끄고 새로 고쳐 주세요.'
+                : null}
+            </p>
+          </div>
+          <div ref={buttonSlot} className="min-h-10 shrink-0" />
+        </div>
       )}
     </section>
   )

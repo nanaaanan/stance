@@ -31,7 +31,7 @@ export function JourneyPosition({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-4 border-y py-5"
+      className="flex flex-col gap-5 rounded-3xl bg-card p-5 md:p-7"
     >
       <h2 id={headingId} className="sr-only">
         지금 위치
@@ -47,18 +47,18 @@ export function JourneyPosition({
             <li
               key={key}
               aria-current={isCurrent ? 'step' : undefined}
-              className="flex flex-col items-center gap-1"
+              className="flex flex-col items-center gap-1.5"
             >
               <span
                 className={
                   isCurrent
-                    ? 'flex size-7 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground'
-                    : 'flex size-7 items-center justify-center rounded-full border text-muted-foreground'
+                    ? 'flex size-8 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground'
+                    : 'flex size-8 items-center justify-center rounded-full bg-muted font-semibold text-sub-foreground'
                 }
               >
                 {isDone ? <Check aria-hidden className="size-4" /> : index + 1}
               </span>
-              <span className={isCurrent ? 'font-semibold' : undefined}>
+              <span className={isCurrent ? 'font-bold' : 'font-medium'}>
                 {STEP_NAMES[key]}
                 {isDone ? <span className="sr-only"> 완료</span> : null}
               </span>

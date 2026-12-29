@@ -44,9 +44,12 @@ export function CompareForm() {
       onSubmit={(event) => {
         if (!ready) event.preventDefault()
       }}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-4"
+      className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl bg-card p-5 md:px-7"
     >
-      <p aria-live="polite" className="min-w-0 flex-1 text-sm break-keep">
+      <p
+        aria-live="polite"
+        className="min-w-0 flex-1 text-sm break-keep text-sub-foreground"
+      >
         {count === null || count === 0
           ? `임장 기록이 있는 단지를 ${COMPARE_MIN}곳에서 ${COMPARE_MAX}곳까지 골라 나란히 봅니다.`
           : count > COMPARE_MAX

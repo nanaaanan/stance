@@ -4,7 +4,7 @@ import Image from 'next/image'
 //   - 화면 크기는 width 하나로만 정하고 높이는 이 비율로 계산
 //   - 원본 파일을 바꾸면 이 값도 같이 바꿔야 비율이 유지됨
 const VARIANTS = {
-  logo: { src: '/brand/stance-logo.svg', width: 2461.81075, height: 522.9114 },
+  logo: { src: '/brand/stance-logo.svg', width: 2501.81075, height: 522.9114 },
   symbol: {
     src: '/brand/stance-symbol.svg',
     width: 534.0253,

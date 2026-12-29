@@ -17,7 +17,7 @@ import { locateJourney, type StanceStepKey } from '@/lib/domain/journey'
 import { LEAN_LABELS } from '@/lib/domain/viewpoint'
 
 export const metadata: Metadata = {
-  title: '저장한 단지 | stance',
+  title: '저장단지 | stance',
 }
 
 const LINK = 'tap-area font-medium underline underline-offset-4'
@@ -62,7 +62,7 @@ function Journey({ data }: { data: MyData }) {
   const { budget, viewpoint, list } = data
   if (!budget.ok || !viewpoint.ok || !list.ok) {
     return (
-      <p className="border-y py-5 text-sm">
+      <p className="rounded-3xl bg-card p-5 text-sm md:px-7">
         지금 위치를 계산하지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
       </p>
     )
@@ -98,7 +98,7 @@ function Journey({ data }: { data: MyData }) {
       details={details}
     >
       {position.current === null ? null : (
-        <p className="text-sm">
+        <p className="rounded-2xl bg-muted px-5 py-4 text-sm font-medium">
           다음:{' '}
           <NextAction
             current={position.current}
@@ -120,55 +120,73 @@ export default async function MyPage() {
   if (!data.list.ok) console.error('저장 목록 읽기 실패:', data.list.code)
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 md:py-10">
-      <h1 className="text-2xl font-bold">저장한 단지</h1>
-      <ViewpointBanner refreshOnChange />
-      <Journey data={data} />
-      <AccountLink />
-
-      <section aria-labelledby="my-list" className="flex flex-col gap-3">
-        <h2 id="my-list" className="sr-only">
-          저장한 단지 목록
-        </h2>
-        {!data.list.ok ? (
-          <p className="text-sm">
-            저장한 단지를 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
-          </p>
-        ) : data.list.rows.length === 0 ? (
-          <StateMessage
-            title="저장한 단지가 없습니다"
-            description="검색에서 단지를 열고 저장하면 여기에 모입니다."
-            heading="h3"
+    <div className="min-h-[calc(100dvh-3.5rem)] bg-surface">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-5 py-8 md:py-10">
+        <ViewpointBanner refreshOnChange />
+        <div className="mt-3 mb-2 flex items-center justify-between gap-3 pr-3 md:pr-5">
+          <h1 className="text-2xl font-bold">저장단지</h1>
+          <Link
+            href="/my/visits"
+            className={buttonVariants({
+              variant: 'outline',
+              className: 'bg-card md:w-40',
+            })}
           >
-            <div className="flex flex-col items-center gap-4">
-              <Link href="/search" className={buttonVariants()}>
-                단지 검색하기
-              </Link>
-              <DemoSeedButton />
-            </div>
-          </StateMessage>
-        ) : (
-          <>
-            {!data.budget.ok ? (
-              <p className="text-sm">
-                저장한 예산을 불러오지 못해 판정 없이 보입니다.
-              </p>
-            ) : data.budget.budget === null ? (
-              <BudgetUnsetNote />
-            ) : null}
-            {data.list.rows.some((row) => row.item.example) ? (
-              <ExampleNotice />
-            ) : null}
-            <MyList
-              rows={data.list.rows}
-              districts={districts}
-              now={new Date()}
-            />
-          </>
-        )}
-      </section>
+            임장기록 관리
+          </Link>
+        </div>
+        <Journey data={data} />
+        <AccountLink />
 
-      <OutsideSteps />
+        <section aria-labelledby="my-list" className="flex flex-col gap-3">
+          <h2 id="my-list" className="sr-only">
+            저장한 단지 목록
+          </h2>
+          {!data.list.ok ? (
+            <p className="rounded-3xl bg-card p-5 text-sm md:px-7">
+              저장한 단지를 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
+            </p>
+          ) : data.list.rows.length === 0 ? (
+            <div className="flex flex-col items-center rounded-3xl bg-card">
+              <StateMessage
+                title="저장한 단지가 없습니다"
+                description="검색에서 단지를 열고 저장하면 이 목록에 추가됩니다."
+                heading="h3"
+              >
+                <div className="flex w-full max-w-sm flex-col gap-3 px-10">
+                  <Link
+                    href="/search"
+                    className={buttonVariants({ size: 'lg' })}
+                  >
+                    단지 검색하기
+                  </Link>
+                  <DemoSeedButton />
+                </div>
+              </StateMessage>
+            </div>
+          ) : (
+            <>
+              {!data.budget.ok ? (
+                <p className="rounded-2xl bg-card px-5 py-4 text-sm">
+                  저장한 예산을 불러오지 못해 판정 없이 보입니다.
+                </p>
+              ) : data.budget.budget === null ? (
+                <BudgetUnsetNote />
+              ) : null}
+              {data.list.rows.some((row) => row.item.example) ? (
+                <ExampleNotice />
+              ) : null}
+              <MyList
+                rows={data.list.rows}
+                districts={districts}
+                now={new Date()}
+              />
+            </>
+          )}
+        </section>
+
+        <OutsideSteps />
+      </div>
     </div>
   )
 }

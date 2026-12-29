@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { connection } from 'next/server'
@@ -29,7 +30,8 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-const SHELL = 'mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 md:py-10'
+const SURFACE = 'min-h-[calc(100dvh-3.5rem)] bg-surface'
+const SHELL = 'mx-auto flex w-full max-w-3xl flex-col gap-3 px-5 py-8 md:py-10'
 const EMPTY_LABELS = { unanswered: '기록 안 함', not_applicable: '해당 없음' }
 
 function Cell({ cell }: { cell: CompareCell }) {
@@ -55,14 +57,14 @@ function ColumnHead({ item }: { item: CompareItem }) {
   const districtName =
     districts.find((district) => district.code === item.sggCd)?.name ?? null
   return (
-    <th scope="col" className="px-2 py-2 text-left align-top font-normal">
+    <th scope="col" className="px-2 py-3 text-left align-top font-normal">
       <span className="flex flex-col items-start gap-1">
         <Link
           href={detailHref(visit.aptSeq, {
             tab: visit.groupId ?? UNGROUPED_TAB,
             pages: 1,
           })}
-          className="font-semibold underline underline-offset-4"
+          className="text-base font-bold underline underline-offset-4"
         >
           {item.aptName}
         </Link>
@@ -91,15 +93,20 @@ export default async function ComparePage({ searchParams }: Props) {
   if (params.kind === 'bad') notFound()
   if (params.kind === 'count') {
     return (
-      <div className={SHELL}>
-        <h1 className="text-2xl font-bold">임장 기록 비교</h1>
-        <p className="text-sm">
-          임장 기록이 있는 단지를 {COMPARE_MIN}곳에서 {COMPARE_MAX}곳까지 골라
-          나란히 봅니다.
-        </p>
-        <Link href="/my" className={`${buttonVariants()} self-start`}>
-          저장한 단지에서 고르기
-        </Link>
+      <div className={SURFACE}>
+        <div className={SHELL}>
+          <h1 className="text-2xl font-bold">임장 기록 비교</h1>
+          <p className="text-sm text-sub-foreground">
+            임장 기록이 있는 단지를 {COMPARE_MIN}곳에서 {COMPARE_MAX}곳까지 골라
+            나란히 봅니다.
+          </p>
+          <Link
+            href="/my"
+            className={`${buttonVariants({ size: 'lg' })} mt-3 md:self-start`}
+          >
+            저장한 단지에서 고르기
+          </Link>
+        </div>
       </div>
     )
   }
@@ -109,11 +116,13 @@ export default async function ComparePage({ searchParams }: Props) {
   if (screen.kind === 'not_found') notFound()
   if (screen.kind === 'failed') {
     return (
-      <div className={SHELL}>
-        <h1 className="text-2xl font-bold">임장 기록 비교</h1>
-        <p className="text-sm">
-          임장 기록을 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
-        </p>
+      <div className={SURFACE}>
+        <div className={SHELL}>
+          <h1 className="text-2xl font-bold">임장 기록 비교</h1>
+          <p className="rounded-3xl bg-card p-5 text-sm md:px-7">
+            임장 기록을 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
+          </p>
+        </div>
       </div>
     )
   }
@@ -146,101 +155,113 @@ export default async function ComparePage({ searchParams }: Props) {
   ].filter((quote) => quote !== null)
 
   return (
-    <div className={SHELL}>
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">임장 기록 비교</h1>
-        <Link
-          href="/my"
-          className="tap-area self-start text-sm underline underline-offset-4"
+    <div className={SURFACE}>
+      <div className={SHELL}>
+        <header className="mb-2 flex flex-col gap-2">
+          <h1 className="text-2xl font-bold">임장 기록 비교</h1>
+          <Link
+            href="/my"
+            className="tap-area inline-flex items-center gap-0.5 self-start text-sm font-semibold text-primary-soft-foreground"
+          >
+            저장한 단지로 돌아가기
+            <ChevronRight aria-hidden className="size-4" />
+          </Link>
+        </header>
+
+        <section
+          aria-labelledby="compare-onboarding"
+          className="flex flex-col gap-3 rounded-3xl bg-card p-5 md:p-7"
         >
-          저장한 단지로 돌아가기
-        </Link>
-      </header>
+          <h2 id="compare-onboarding" className="text-lg font-bold">
+            온보딩에서 고른 답
+          </h2>
+          {quotes.length === 0 ? (
+            <p className="text-sm text-muted-foreground">온보딩 답 미확인</p>
+          ) : (
+            <dl className="flex flex-col gap-3 text-sm break-keep">
+              {quotes.map((quote) => (
+                <div key={quote.question} className="flex flex-col gap-0.5">
+                  <dt className="text-sub-foreground">{quote.question}</dt>
+                  <dd className="font-semibold">{quote.answer}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
 
-      <section
-        aria-labelledby="compare-onboarding"
-        className="flex flex-col gap-2"
-      >
-        <h2 id="compare-onboarding" className="text-lg font-semibold">
-          온보딩에서 고른 답
-        </h2>
-        {quotes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">온보딩 답 미확인</p>
-        ) : (
-          <dl className="flex flex-col gap-2 text-sm break-keep">
-            {quotes.map((quote) => (
-              <div key={quote.question} className="flex flex-col gap-0.5">
-                <dt className="text-muted-foreground">{quote.question}</dt>
-                <dd className="font-medium">{quote.answer}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </section>
-
-      <section aria-labelledby="compare-table" className="flex flex-col gap-3">
-        <h2 id="compare-table" className="text-lg font-semibold">
-          기록 나란히 보기
-        </h2>
-        {stale ? (
-          <p className="rounded-md bg-muted px-3 py-2 text-sm">
-            가격과 거래건수는 지난 갱신 때의 값입니다. 이번 달 갱신이 아직
-            반영되지 않았습니다.
-          </p>
-        ) : null}
-        {!screen.budgetFailed && items[0].now.budget === null ? (
-          <BudgetUnsetNote />
-        ) : null}
-        {items.some((item) => item.visit.isExample) ? (
-          <p className="text-sm text-muted-foreground">
-            예시 표시가 붙은 열은 체험용으로 넣은 기록입니다. 실제 방문 내용이
-            아닙니다.
-          </p>
-        ) : null}
-        {/* 좁은 화면에서는 표만 옆으로 밀어 봄
+        <section
+          aria-labelledby="compare-table"
+          className="flex flex-col gap-3 rounded-3xl bg-card p-5 md:p-7"
+        >
+          <h2 id="compare-table" className="text-lg font-bold">
+            기록 나란히 보기
+          </h2>
+          {stale ? (
+            <p className="rounded-2xl bg-muted px-5 py-4 text-sm">
+              가격과 거래건수는 지난 갱신 때의 값입니다. 이번 달 갱신이 아직
+              반영되지 않았습니다.
+            </p>
+          ) : null}
+          {!screen.budgetFailed && items[0].now.budget === null ? (
+            <BudgetUnsetNote />
+          ) : null}
+          {items.some((item) => item.visit.isExample) ? (
+            <p className="text-sm text-muted-foreground">
+              예시 표시가 붙은 열은 체험용으로 넣은 기록입니다. 실제 방문 내용이
+              아닙니다.
+            </p>
+          ) : null}
+          {/* 좁은 화면에서는 표만 옆으로 밀어 봄
             - tabIndex를 지우지 말 것
             - 키보드만 쓰는 사람이 밀어 볼 방법이 없어짐
             - 이름을 바깥 section과 같게 두지 말 것
             - 같은 이름의 영역이 둘이면 스크린 리더가 구분하지 못함 */}
-        <div
-          role="region"
-          aria-label="비교 표"
-          tabIndex={0}
-          className="overflow-x-auto"
-        >
-          <table className="w-full min-w-[36rem] table-fixed border-collapse text-sm break-keep">
-            <thead>
-              <tr className="border-b">
-                <th scope="col" className="w-1/5 py-2 pr-2">
-                  <span className="sr-only">항목</span>
-                </th>
-                {items.map((item) => (
-                  <ColumnHead key={item.visit.id} item={item} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.label} className="border-b align-top">
-                  <th scope="row" className="py-2 pr-2 text-left font-medium">
-                    {row.label}
-                    {row.hint !== undefined ? (
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        {row.hint}
-                      </span>
-                    ) : null}
+          <div
+            role="region"
+            aria-label="비교 표"
+            tabIndex={0}
+            className="overflow-x-auto rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+          >
+            <table className="w-full min-w-[36rem] table-fixed border-collapse text-sm break-keep">
+              <thead>
+                <tr className="border-b border-border">
+                  <th scope="col" className="w-1/5 py-3 pr-2">
+                    <span className="sr-only">항목</span>
                   </th>
-                  {row.cells.map((cell, index) => (
-                    <td key={items[index].visit.id} className="px-2 py-2">
-                      <Cell cell={cell} />
-                    </td>
+                  {items.map((item) => (
+                    <ColumnHead key={item.visit.id} item={item} />
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr
+                    key={row.label}
+                    className="border-b border-border align-top last:border-b-0"
+                  >
+                    <th
+                      scope="row"
+                      className="py-3 pr-2 text-left font-normal text-sub-foreground"
+                    >
+                      {row.label}
+                      {row.hint !== undefined ? (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {row.hint}
+                        </span>
+                      ) : null}
+                    </th>
+                    {row.cells.map((cell, index) => (
+                      <td key={items[index].visit.id} className="px-2 py-3">
+                        <Cell cell={cell} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </div>
   )
 }

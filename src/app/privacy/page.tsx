@@ -46,11 +46,11 @@ const PROCESSORS = [
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 text-sm leading-relaxed md:py-10">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-10 px-5 py-10 text-sm leading-[1.75] md:py-14">
       <h1 className="text-2xl font-bold">개인정보 처리방침</h1>
 
-      <section aria-labelledby="privacy-start" className="flex flex-col gap-2">
-        <h2 id="privacy-start" className="text-lg font-semibold">
+      <section aria-labelledby="privacy-start" className="flex flex-col gap-3">
+        <h2 id="privacy-start" className="text-xl font-bold">
           로그인 없이 시작합니다
         </h2>
         <p>
@@ -64,15 +64,15 @@ export default function PrivacyPage() {
         </p>
       </section>
 
-      <section aria-labelledby="privacy-stored" className="flex flex-col gap-2">
-        <h2 id="privacy-stored" className="text-lg font-semibold">
+      <section aria-labelledby="privacy-stored" className="flex flex-col gap-3">
+        <h2 id="privacy-stored" className="text-xl font-bold">
           저장하는 것
         </h2>
-        <dl className="flex flex-col gap-3">
+        <dl className="flex flex-col gap-4 rounded-2xl bg-muted px-5 py-5">
           {STORED.map((item) => (
             <div key={item.title}>
-              <dt className="font-medium">{item.title}</dt>
-              <dd className="text-muted-foreground">{item.detail}</dd>
+              <dt className="font-semibold">{item.title}</dt>
+              <dd className="text-sub-foreground">{item.detail}</dd>
             </div>
           ))}
         </dl>
@@ -84,8 +84,8 @@ export default function PrivacyPage() {
         <p>기록은 본인 계정으로만 읽고 고칠 수 있습니다.</p>
       </section>
 
-      <section aria-labelledby="privacy-use" className="flex flex-col gap-2">
-        <h2 id="privacy-use" className="text-lg font-semibold">
+      <section aria-labelledby="privacy-use" className="flex flex-col gap-3">
+        <h2 id="privacy-use" className="text-xl font-bold">
           쓰는 곳
         </h2>
         <p>
@@ -97,16 +97,16 @@ export default function PrivacyPage() {
 
       <section
         aria-labelledby="privacy-processors"
-        className="flex flex-col gap-2"
+        className="flex flex-col gap-3"
       >
-        <h2 id="privacy-processors" className="text-lg font-semibold">
+        <h2 id="privacy-processors" className="text-xl font-bold">
           함께 쓰는 서비스
         </h2>
-        <dl className="flex flex-col gap-3">
+        <dl className="flex flex-col gap-4 rounded-2xl bg-muted px-5 py-5">
           {PROCESSORS.map((item) => (
             <div key={item.name}>
-              <dt className="font-medium">{item.name}</dt>
-              <dd className="text-muted-foreground">{item.role}</dd>
+              <dt className="font-semibold">{item.name}</dt>
+              <dd className="text-sub-foreground">{item.role}</dd>
             </div>
           ))}
         </dl>
@@ -115,8 +115,8 @@ export default function PrivacyPage() {
         </p>
       </section>
 
-      <section aria-labelledby="privacy-delete" className="flex flex-col gap-2">
-        <h2 id="privacy-delete" className="text-lg font-semibold">
+      <section aria-labelledby="privacy-delete" className="flex flex-col gap-3">
+        <h2 id="privacy-delete" className="text-xl font-bold">
           지우기와 문의
         </h2>
         <p>
@@ -128,7 +128,7 @@ export default function PrivacyPage() {
         <p>
           <a
             href={`mailto:${CONTACT}`}
-            className="font-medium underline underline-offset-4"
+            className="font-semibold text-primary-soft-foreground underline underline-offset-4"
           >
             {CONTACT}
           </a>

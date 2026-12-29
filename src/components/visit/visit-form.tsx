@@ -1,11 +1,18 @@
 'use client'
 
+import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useId, useState, type ReactNode } from 'react'
-import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form'
+import {
+  Controller,
+  useForm,
+  useWatch,
+  type UseFormRegisterReturn,
+} from 'react-hook-form'
 import { ViewpointBanner } from '@/components/search/viewpoint-banner'
 import { Button } from '@/components/ui/button'
+import { SelectBox } from '@/components/ui/select-box'
 import { formatManwon, parseManwon } from '@/lib/domain/budget-input'
 import type { ComplexKey } from '@/lib/domain/my-list'
 import { LEAN_LABELS, type Lean } from '@/lib/domain/viewpoint'
@@ -21,7 +28,7 @@ import {
 import { ensureAnonymousSession } from '@/lib/supabase/anonymous-session'
 
 const INPUT =
-  'h-11 rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive'
+  'h-14 rounded-2xl border border-input bg-background px-4 text-base outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25 aria-invalid:border-destructive'
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   return message ? (
@@ -52,12 +59,16 @@ function ChoiceField({
   ]
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">{legend}</legend>
+      <legend className="mb-3 text-base font-semibold">{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <label
             key={option.id}
-            className="flex min-h-11 cursor-pointer items-center rounded-lg border px-3 text-sm has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+            className={`pressable flex min-h-12 min-w-24 cursor-pointer items-center justify-center rounded-2xl bg-muted px-4 text-sm font-medium text-sub-foreground has-checked:font-semibold has-focus-visible:ring-3 has-focus-visible:ring-ring/40 ${
+              option.id === ''
+                ? 'has-checked:bg-grey-200 has-checked:text-grey-800'
+                : 'has-checked:bg-primary-soft has-checked:text-primary-soft-foreground has-checked:inset-ring-2 has-checked:inset-ring-primary'
+            }`}
           >
             <input
               type="radio"
@@ -103,7 +114,7 @@ function InputField({
     .join(' ')
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-base font-semibold">
         {label}
       </label>
       <div className="flex items-center gap-2">
@@ -114,11 +125,11 @@ function InputField({
           autoComplete="off"
           aria-describedby={describedBy || undefined}
           aria-invalid={Boolean(errorMessage)}
-          className={`${INPUT} ${wide ? 'w-full' : 'w-full max-w-64'}`}
+          className={`${INPUT} ${wide ? 'w-full' : 'w-full'}`}
           {...registration}
         />
         {unit ? (
-          <span id={`${id}-unit`} className="shrink-0 text-sm">
+          <span id={`${id}-unit`} className="shrink-0 text-base font-semibold">
             {unit}
           </span>
         ) : null}
@@ -133,11 +144,104 @@ function InputField({
   )
 }
 
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
+const MINUTE_STEP = 5
+
+// 방문 시각을 날짜, 시, 분 세 칸으로 나눠 받음
+//   - datetime-local 한 칸은 빈 자리가 브라우저마다 "-- --:--"처럼 보여 뜻을 알기 어려움
+//   - 값은 한 칸일 때와 같은 꼴(2026-12-26T14:30)로 합쳐서 넘김
+//   - 날짜만 있거나 시각만 있으면 반쪽 값을 그대로 넘겨 검증이 알려 주게 함
+function VisitedAtField({
+  value,
+  onChange,
+  errorMessage,
+}: {
+  value: string
+  onChange: (next: string) => void
+  errorMessage?: string
+}) {
+  const id = useId()
+  const [date = '', clock = ''] = value.split('T')
+  const [hour = '', minute = ''] = clock.split(':')
+  const minutes = Array.from(
+    { length: 60 / MINUTE_STEP },
+    (_, index) => index * MINUTE_STEP,
+  )
+  // 5분 단위가 아닌 값으로 저장된 기록도 그대로 보임
+  if (minute !== '' && !minutes.includes(Number(minute))) {
+    minutes.push(Number(minute))
+    minutes.sort((a, b) => a - b)
+  }
+  const pad = (part: number | string) => String(part).padStart(2, '0')
+  function emit(next: { date?: string; hour?: string; minute?: string }) {
+    const nextDate = next.date ?? date
+    const nextHour = next.hour ?? hour
+    // 시를 고르면 분은 0으로 시작
+    const nextMinute = next.minute ?? (minute === '' ? '00' : minute)
+    if (nextHour === '') {
+      onChange(nextDate)
+      return
+    }
+    onChange(`${nextDate}T${pad(nextHour)}:${pad(nextMinute)}`)
+  }
+  const describedBy = `${id}-hint${errorMessage ? ` ${id}-error` : ''}`
+  return (
+    <fieldset aria-describedby={describedBy} className="flex flex-col gap-2">
+      <legend className="mb-2 text-base font-semibold">방문 시각</legend>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="date"
+          aria-label="방문 날짜"
+          aria-invalid={Boolean(errorMessage)}
+          value={date}
+          onChange={(event) => emit({ date: event.target.value })}
+          className={`${INPUT} min-w-44 flex-1`}
+        />
+        <SelectBox
+          aria-label="시"
+          aria-invalid={Boolean(errorMessage)}
+          value={hour === '' ? '' : String(Number(hour))}
+          onChange={(event) => emit({ hour: event.target.value })}
+          wrapClassName="w-28"
+          className={INPUT}
+        >
+          <option value="">시</option>
+          {HOURS.map((item) => (
+            <option key={item} value={item}>
+              {item}시
+            </option>
+          ))}
+        </SelectBox>
+        <SelectBox
+          aria-label="분"
+          aria-invalid={Boolean(errorMessage)}
+          value={minute === '' ? '' : String(Number(minute))}
+          disabled={hour === ''}
+          onChange={(event) => emit({ minute: event.target.value })}
+          wrapClassName="w-28"
+          className={`${INPUT} disabled:bg-muted`}
+        >
+          <option value="">분</option>
+          {minutes.map((item) => (
+            <option key={item} value={item}>
+              {item}분
+            </option>
+          ))}
+        </SelectBox>
+      </div>
+      <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+        한국 시각으로 적습니다.
+      </p>
+      <FieldError id={`${id}-error`} message={errorMessage} />
+    </fieldset>
+  )
+}
+
 // 온보딩에서 고른 답을 그대로 인용
 //   - 기록과 맞는지를 판정하는 말을 붙이지 않음
 function Quote({ quote }: { quote: OnboardingQuote | null }) {
   return (
-    <p className="rounded-lg bg-muted px-4 py-3 text-sm">
+    <p className="rounded-2xl bg-muted px-5 py-4 text-sm">
       {quote === null ? (
         '온보딩 답 미확인'
       ) : (
@@ -154,8 +258,11 @@ function Quote({ quote }: { quote: OnboardingQuote | null }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-6 border-t pt-6">
-      <h2 id={id} className="text-lg font-semibold">
+    <section
+      aria-labelledby={id}
+      className="flex flex-col gap-7 rounded-3xl bg-card p-5 md:p-7"
+    >
+      <h2 id={id} className="text-xl font-bold">
         {title}
       </h2>
       {children}
@@ -326,11 +433,11 @@ export function VisitForm({
     <form
       noValidate
       onSubmit={handleSubmit((values) => save(values, token))}
-      className="flex flex-col gap-8"
+      className="flex flex-col gap-3"
     >
-      <fieldset disabled={locked} className="flex min-w-0 flex-col gap-8">
+      <fieldset disabled={locked} className="flex min-w-0 flex-col gap-3">
         {currentDirection !== null && currentDirection !== viewpoint ? (
-          <p className="rounded-lg bg-muted px-4 py-3 text-sm">
+          <p className="rounded-2xl bg-card px-5 py-4 text-sm">
             이 기록은 {LEAN_LABELS[viewpoint]} 관점으로 쓰기 시작한 기록입니다.
             지금은 {LEAN_LABELS[currentDirection]} 관점으로 보고 있지만 항목은
             처음 그대로입니다.
@@ -338,12 +445,16 @@ export function VisitForm({
         ) : null}
 
         <Section title="방문 정보">
-          <InputField
-            label="방문 시각"
-            type="datetime-local"
-            hint="한국 시각으로 적습니다."
-            errorMessage={errors.visitedAt?.message}
-            registration={register('visitedAt')}
+          <Controller
+            control={control}
+            name="visitedAt"
+            render={({ field }) => (
+              <VisitedAtField
+                value={field.value ?? ''}
+                onChange={field.onChange}
+                errorMessage={errors.visitedAt?.message}
+              />
+            )}
           />
           <ChoiceField
             legend="날씨"
@@ -440,7 +551,7 @@ export function VisitForm({
 
         <Section title="마무리">
           <div className="flex flex-col gap-2">
-            <label htmlFor="visit-memo" className="text-sm font-medium">
+            <label htmlFor="visit-memo" className="text-base font-semibold">
               메모
             </label>
             <textarea
@@ -448,7 +559,7 @@ export function VisitForm({
               rows={5}
               aria-invalid={Boolean(errors.memo)}
               aria-describedby={errors.memo ? 'visit-memo-error' : undefined}
-              className={`${INPUT} h-auto w-full py-2`}
+              className={`${INPUT} h-auto w-full py-3`}
               {...register('memo')}
             />
             <FieldError id="visit-memo-error" message={errors.memo?.message} />
@@ -480,20 +591,12 @@ export function VisitForm({
         </Section>
       </fieldset>
 
-      <div className="flex flex-col gap-3 border-t pt-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" size="lg" disabled={locked}>
-            {isSubmitting ? '저장하는 중' : '저장'}
-          </Button>
-          <Link
-            href="/my"
-            className="tap-area text-sm underline underline-offset-4"
-          >
-            저장한 단지로 돌아가기
-          </Link>
-        </div>
+      <div className="bottom-cta flex flex-col gap-3 [--cta-bg:var(--surface)] md:mt-3">
         {/* 저장 결과를 화면을 보지 않는 사람에게도 알림 */}
-        <div aria-live="polite" className="min-h-5 text-sm">
+        <div
+          aria-live="polite"
+          className="rounded-2xl bg-card px-5 py-4 text-sm empty:-mb-3 empty:p-0"
+        >
           {status?.kind === 'saved' ? <p>저장했습니다.</p> : null}
           {status?.kind === 'failed' ? (
             <p className="text-destructive">{status.message}</p>
@@ -543,7 +646,22 @@ export function VisitForm({
             </p>
           ) : null}
         </div>
+        <Button
+          type="submit"
+          size="lg"
+          disabled={locked}
+          className="md:min-w-40 md:self-start"
+        >
+          {isSubmitting ? '저장하는 중' : '저장'}
+        </Button>
       </div>
+      <Link
+        href="/my"
+        className="tap-area inline-flex items-center gap-0.5 self-center text-sm font-semibold text-primary-soft-foreground md:mt-3 md:self-start"
+      >
+        저장한 단지로 돌아가기
+        <ChevronRight aria-hidden className="size-4" />
+      </Link>
     </form>
   )
 }

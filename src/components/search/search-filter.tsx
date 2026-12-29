@@ -8,12 +8,12 @@ import {
   useState,
   useTransition,
 } from 'react'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
   SheetClose,
   SheetContent,
-  SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
@@ -44,10 +44,14 @@ export function SearchFilter({
   districts,
   filters,
   showOver,
+  split = false,
 }: {
   districts: District[]
   filters: SearchFilters
   showOver: boolean
+  // 지도와 함께 보이는 구성
+  //   - 옆에 붙는 필터 대신 값이 적힌 칩 한 줄을 씀
+  split?: boolean
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -55,6 +59,7 @@ export function SearchFilter({
   const [shown, setShown] = useOptimistic(filters)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(filters)
+  const [inline, setInline] = useState(false)
 
   // 서버가 내려준 filters가 아닌 shown과 비교할 것
   //   - 이동이 끝나기 전에는 filters가 아직 옛 값
@@ -90,60 +95,138 @@ export function SearchFilter({
     return () => wide.removeEventListener('change', onChange)
   }, [open])
 
+  const sheet = (
+    <Sheet open={open} onOpenChange={changeOpen}>
+      <SheetContent
+        side="bottom"
+        showCloseButton={false}
+        className="max-h-[85dvh] overflow-y-auto md:hidden"
+      >
+        <SheetHeader>
+          <SheetTitle>필터</SheetTitle>
+        </SheetHeader>
+        <div className="px-6">
+          <FilterFields
+            districts={districts}
+            value={draft}
+            onChange={setDraft}
+          />
+        </div>
+        <SheetFooter className="flex-row">
+          <Button
+            variant="outline"
+            size="lg"
+            className="w-28"
+            onClick={() => setDraft(NO_FILTER)}
+          >
+            초기화
+          </Button>
+          <SheetClose render={<Button size="lg" className="flex-1" />}>
+            결과 보기
+          </SheetClose>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+  const status = isPending ? '목록을 불러오는 중입니다' : null
+
+  if (split) {
+    const districtName = districts.find(
+      (district) => district.code === shown.sggCd,
+    )?.name
+    const chips = [
+      {
+        key: 'sgg',
+        label: districtName ?? '지역',
+        on: districtName !== undefined,
+      },
+      {
+        key: 'band',
+        label: shown.areaBand === null ? '면적' : BAND_NAMES[shown.areaBand],
+        on: shown.areaBand !== null,
+      },
+    ]
+    return (
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto">
+          {chips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              aria-expanded={inline}
+              onClick={() => {
+                // 넓은 화면에서는 시트 대신 그 자리에서 펼침
+                if (window.matchMedia(PC_WIDTH).matches) {
+                  setInline((value) => !value)
+                } else changeOpen(true)
+              }}
+              className={cn(
+                'pressable inline-flex h-10 shrink-0 items-center gap-1 rounded-full border px-4 text-sm font-semibold focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none',
+                chip.on
+                  ? 'border-primary bg-primary-soft text-primary-soft-foreground'
+                  : 'border-grey-300 bg-card text-sub-foreground',
+              )}
+            >
+              <span className="sr-only">필터, </span>
+              {chip.label}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                className="size-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m4 6 4 4 4-4" />
+              </svg>
+            </button>
+          ))}
+          <p role="status" className="shrink-0 text-xs text-muted-foreground">
+            {status}
+          </p>
+        </div>
+        {inline ? (
+          <div className="hidden rounded-2xl bg-card p-5 md:block">
+            <FilterFields
+              districts={districts}
+              value={shown}
+              onChange={apply}
+            />
+          </div>
+        ) : null}
+        {sheet}
+      </div>
+    )
+  }
+
   return (
-    <div className="flex flex-col gap-2">
+    <div className="relative flex flex-col gap-1">
       <aside
         aria-labelledby="filter-title"
-        className="hidden md:sticky md:top-6 md:flex md:flex-col md:gap-4 md:self-start"
+        className="hidden rounded-3xl bg-card p-5 md:sticky md:top-20 md:flex md:flex-col md:gap-5 md:self-start"
       >
-        <h2 id="filter-title" className="text-lg font-semibold">
+        <h2 id="filter-title" className="text-lg font-bold">
           필터
         </h2>
         <FilterFields districts={districts} value={shown} onChange={apply} />
       </aside>
 
-      <div className="flex items-center justify-between gap-3 md:hidden">
-        <p className="text-sm">{describe(shown, districts)}</p>
-        <Button variant="outline" size="lg" onClick={() => changeOpen(true)}>
+      <div className="flex items-center justify-between gap-3 rounded-3xl bg-card py-1.5 pr-1.5 pl-5 md:hidden">
+        <p className="text-base font-semibold">{describe(shown, districts)}</p>
+        <Button variant="outline" onClick={() => changeOpen(true)}>
           필터
         </Button>
       </div>
 
-      <Sheet open={open} onOpenChange={changeOpen}>
-        <SheetContent
-          side="bottom"
-          showCloseButton={false}
-          className="max-h-[85dvh] overflow-y-auto md:hidden"
-        >
-          <SheetHeader>
-            <SheetTitle>필터</SheetTitle>
-            <SheetDescription>닫으면 목록에 반영됩니다.</SheetDescription>
-          </SheetHeader>
-          <div className="px-4">
-            <FilterFields
-              districts={districts}
-              value={draft}
-              onChange={setDraft}
-            />
-          </div>
-          <SheetFooter className="flex-row">
-            <Button
-              variant="outline"
-              size="lg"
-              className="flex-1"
-              onClick={() => setDraft(NO_FILTER)}
-            >
-              초기화
-            </Button>
-            <SheetClose render={<Button size="lg" className="flex-1" />}>
-              결과 보기
-            </SheetClose>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+      {sheet}
 
-      <p role="status" className="min-h-5 text-xs text-muted-foreground">
-        {isPending ? '목록을 불러오는 중입니다' : null}
+      <p
+        role="status"
+        className="min-h-5 text-xs text-muted-foreground max-md:absolute max-md:top-full max-md:left-0 max-md:mt-1.5"
+      >
+        {status}
       </p>
     </div>
   )

@@ -30,15 +30,13 @@ export function OutsideSteps() {
   return (
     <section
       aria-labelledby="my-outside"
-      className="flex flex-col gap-4 rounded-lg border border-dashed border-muted-foreground/40 p-5"
+      className="mt-5 flex flex-col gap-5 rounded-3xl bg-grey-200 p-5 md:p-7"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="my-outside" className="text-base font-semibold">
+        <h2 id="my-outside" className="text-lg font-bold text-sub-foreground">
           {outsideSteps[0]?.name} 이후는 stance가 하지 않습니다
         </h2>
-        <p className="text-sm text-muted-foreground">
-          기한은 법이 정해 둡니다.
-        </p>
+        <p className="text-sm text-sub-foreground">기한은 법이 정해 둡니다.</p>
       </div>
       {/* role="list"를 지우지 말 것
           - Tailwind 기본 스타일이 list-style을 없앰
@@ -46,7 +44,7 @@ export function OutsideSteps() {
       <ol role="list" className="flex flex-col gap-4">
         {outsideSteps.map((step) => (
           <li key={step.key} className="flex gap-3">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs text-muted-foreground tabular-nums">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-card text-xs font-semibold text-sub-foreground tabular-nums">
               {step.order}
             </span>
             <div className="flex min-w-0 flex-col gap-0.5 text-sm">
@@ -61,13 +59,13 @@ export function OutsideSteps() {
                 </p>
               ) : null}
               {step.legalBasis !== null && step.officialUrl !== null ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-sub-foreground">
                   근거:{' '}
                   <LawLink basis={step.legalBasis} url={step.officialUrl} />
                 </p>
               ) : null}
               {step.profession !== null ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-sub-foreground">
                   관련 자격: {step.profession}
                 </p>
               ) : null}
@@ -83,7 +81,7 @@ export function OutsideSteps() {
           <p key={`${rule.first}-${rule.then}`} className="text-sm">
             순서: {first.name} 먼저, {then.name} 다음. {first.name}의 기한은{' '}
             {rule.until}입니다.{' '}
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-sub-foreground">
               근거: <LawLink basis={rule.legalBasis} url={rule.officialUrl} />
             </span>
           </p>

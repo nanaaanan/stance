@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { BudgetSummary } from '@/components/search/budget-summary'
+import { ComplexMap, type MapPoint } from '@/components/search/complex-map'
 import { GroupList } from '@/components/search/group-list'
 import { SearchFilter } from '@/components/search/search-filter'
+import { SaveFirstNotice } from '@/components/search/save-first-notice'
+import { SearchSplit } from '@/components/search/search-split'
 import { ViewpointBanner } from '@/components/search/viewpoint-banner'
 import { config, districts } from '@/lib/config'
 import { readSessionBudget } from '@/lib/data/session-budget'
@@ -14,6 +17,9 @@ import {
 import { formatAsOfDate, parseListParams } from '@/lib/domain/search-list'
 import { parseSearchFilters } from '@/lib/domain/search-query'
 import { createPublicClient } from '@/lib/supabase/public'
+import { KAKAO_MAP_KEY } from '@/lib/kakao-map'
+import { getComplexCoords } from '@/lib/data/search'
+import { detailHref } from '@/lib/domain/complex-detail'
 
 export const metadata: Metadata = {
   title: '검색 | stance',
@@ -38,6 +44,13 @@ async function loadList(
     )
     return { ok: false, code: 'exception' }
   }
+}
+
+// 지도 표시에 쓰는 짧은 가격. 6억 5500만원은 6.55억
+//   - 백만원 단위까지 그대로. 반올림하지 않음
+function pinPrice(manwon: number): string {
+  if (manwon < 10000) return `${manwon}만`
+  return `${Number((Math.floor(manwon / 100) / 100).toFixed(2))}억`
 }
 
 const DISTRICT_CODES = districts.map((district) => district.code)
@@ -67,44 +80,115 @@ export default async function SearchPage({
   if (!list.ok) console.error('목록 읽기 실패:', list.code)
   const asOfDate = asOf.ok ? formatAsOfDate(asOf.asOf) : null
 
-  return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:py-10">
-      <h1 className="text-2xl font-bold">검색</h1>
-      <ViewpointBanner />
-      <BudgetSummary result={budget} />
-      <div className="flex flex-col gap-4 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8">
-        <SearchFilter
-          districts={districts}
+  // 지도에는 지금 쪽의 단지만 올림. 한 단지에 평형이 여럿이면 먼저 나온 줄 하나
+  const showMap = KAKAO_MAP_KEY !== '' && list.ok
+  const mapCards = !list.ok
+    ? []
+    : [
+        ...list.list.blocks.flatMap((block) =>
+          block.cards.map((card) => ({
+            card,
+            within: budgetManwon === null ? null : block.section === 'within',
+          })),
+        ),
+        ...(list.list.closest ?? []).map((card) => ({
+          card,
+          within: false as boolean | null,
+        })),
+      ]
+  const firstByComplex = new Map(
+    [...mapCards].reverse().map((entry) => [entry.card.row.aptSeq, entry]),
+  )
+  const coords = showMap
+    ? await getComplexCoords(createPublicClient(), [...firstByComplex.keys()])
+    : []
+  const mapPoints: MapPoint[] = coords.flatMap((coord) => {
+    const entry = firstByComplex.get(coord.aptSeq)
+    if (!entry) return []
+    const { row } = entry.card
+    return [
+      {
+        key: coord.aptSeq,
+        name: row.aptName,
+        lat: coord.lat,
+        lon: coord.lon,
+        href: detailHref(row.aptSeq, { tab: row.groupId, pages: 1 }),
+        price:
+          row.minPriceManwon === null ? null : pinPrice(row.minPriceManwon),
+        within: entry.within,
+      },
+    ]
+  })
+
+  const filter = (
+    <SearchFilter
+      districts={districts}
+      filters={filters}
+      showOver={params.showOver}
+      split={showMap}
+    />
+  )
+  const listSection = (
+    <section aria-labelledby="search-list" className="flex flex-col gap-3">
+      <h2 id="search-list" className="sr-only">
+        단지와 평형
+      </h2>
+      {list.ok ? (
+        <GroupList
+          list={list.list}
           filters={filters}
-          showOver={params.showOver}
+          params={{ ...params, page: list.list.page }}
+          districts={districts}
+          asOfDate={asOfDate}
+          mapMissing={showMap ? firstByComplex.size - mapPoints.length : 0}
+          budgetState={
+            !budget.ok ? 'failed' : budgetManwon === null ? 'unset' : 'set'
+          }
         />
-        <section aria-labelledby="search-list" className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="search-list" className="text-lg font-semibold">
-              단지와 평형
-            </h2>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {asOfDate
-                ? `데이터 기준 ${asOfDate}`
-                : '데이터 기준일을 확인하지 못했습니다'}
-            </p>
-          </div>
-          {list.ok ? (
-            <GroupList
-              list={list.list}
-              filters={filters}
-              params={{ ...params, page: list.list.page }}
-              districts={districts}
-              budgetState={
-                !budget.ok ? 'failed' : budgetManwon === null ? 'unset' : 'set'
-              }
-            />
-          ) : (
-            <p className="text-sm">
-              목록을 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
-            </p>
-          )}
-        </section>
+      ) : (
+        <p className="rounded-3xl bg-card p-5 text-sm md:p-7">
+          목록을 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
+        </p>
+      )}
+    </section>
+  )
+  const notice = raw.notice === 'save-first' ? <SaveFirstNotice /> : null
+
+  if (showMap) {
+    return (
+      <div className="bg-surface">
+        {notice}
+        <SearchSplit
+          filter={filter}
+          map={<ComplexMap points={mapPoints} />}
+          panel={
+            // 패널은 폰 폭이라 넓은 화면에서도 목록을 한 줄로 둠
+            <div className="flex w-full flex-col gap-3 px-5 pt-4 pb-10 md:px-8 [&_ul]:grid-cols-1">
+              <h1 className="sr-only">검색</h1>
+              <ViewpointBanner />
+              <BudgetSummary result={budget} compact />
+              {listSection}
+            </div>
+          }
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="bg-surface">
+      {notice}
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-5 pt-5 pb-12 md:pt-10 md:pb-16">
+        <ViewpointBanner />
+        <h1 className="rise text-2xl font-bold">검색</h1>
+        <BudgetSummary result={budget} />
+        <div
+          className="rise flex flex-col gap-3 md:grid md:grid-cols-[17rem_minmax(0,1fr)] md:gap-6 md:pt-5"
+          style={{ '--i': 3 } as React.CSSProperties}
+        >
+          {filter}
+          {listSection}
+        </div>
       </div>
     </div>
   )
