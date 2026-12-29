@@ -38,10 +38,10 @@ export function GroupCard({
   const thin = thinSampleMessage(row.validCount)
 
   return (
-    <li className="relative flex flex-col gap-2 rounded-lg border p-4">
+    <li className="pressable relative flex flex-col gap-2 rounded-3xl bg-card p-5 hover:bg-grey-50">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Title className="truncate text-base font-semibold">
+          <Title className="truncate text-base font-bold">
             {/* 단지 이름 링크의 누름 영역을 카드 전체로 확장
                 - 카드 안의 다른 링크는 z-10으로 그 위에 둘 것 */}
             <Link
@@ -51,7 +51,7 @@ export function GroupCard({
               {row.aptName}
             </Link>
           </Title>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-sub-foreground">
             {districtName ?? row.sggCd}
             {row.groupLabel !== null ? `, 전용 ${row.groupLabel}㎡` : null}
           </p>
@@ -66,7 +66,7 @@ export function GroupCard({
         <MissingValue reason="이 단지의 거래를 평형으로 묶지 못해 가격을 계산하지 못했습니다." />
       ) : hasPrice ? (
         <>
-          <p className="text-lg font-semibold tabular-nums">
+          <p className="mt-1 text-lg font-bold tabular-nums">
             {priceRange(row.minPriceManwon!, row.maxPriceManwon!)}
           </p>
           <p className="text-sm text-muted-foreground tabular-nums">
@@ -80,7 +80,9 @@ export function GroupCard({
       )}
 
       {hasPrice && verdict ? (
-        <p className="text-sm">{describeVerdict(verdict).message}</p>
+        <p className="text-sm text-sub-foreground">
+          {describeVerdict(verdict).message}
+        </p>
       ) : null}
 
       {hasPrice && thin ? (
@@ -104,7 +106,7 @@ export function GroupCard({
                   { showOver: false, page: 1 },
                 )}
                 aria-label={`${districtName ?? row.sggCd} ${BAND_NAMES[alternatives.areaBand]} 예산 안 목록 보기`}
-                className="tap-area z-10 text-foreground underline underline-offset-4"
+                className="tap-area z-10 font-semibold text-primary-soft-foreground underline underline-offset-4"
               >
                 보기
               </Link>

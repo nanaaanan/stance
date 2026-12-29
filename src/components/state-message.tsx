@@ -17,10 +17,10 @@ export function StateMessage({
   children,
 }: StateMessageProps) {
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-2 px-4 py-16 text-center">
-      <Heading className="text-lg font-semibold">{title}</Heading>
-      <p className="text-sm text-muted-foreground">{description}</p>
-      {children ? <div className="mt-4">{children}</div> : null}
+    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-2 px-5 py-16 text-center">
+      <Heading className="text-xl font-bold">{title}</Heading>
+      <p className="text-sm text-sub-foreground">{description}</p>
+      {children ? <div className="mt-6">{children}</div> : null}
     </div>
   )
 }

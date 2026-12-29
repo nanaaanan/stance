@@ -36,10 +36,17 @@ export function CashReach({ cashManwon }: { cashManwon: number | null }) {
 
   const ready = floors !== null && cashManwon !== null && cashManwon > 0
   return (
-    <div aria-live="polite" className="flex min-h-10 flex-col gap-0.5 text-sm">
+    <div
+      aria-live="polite"
+      className={
+        ready
+          ? 'flex min-h-21 flex-col justify-center gap-0.5 rounded-2xl bg-muted px-5 py-4 text-sm'
+          : 'min-h-21'
+      }
+    >
       {ready ? (
         <>
-          <p className="tabular-nums">
+          <p className="font-semibold tabular-nums">
             대출 없이 검토 가능한 구: 서울 {floors.length}개 중{' '}
             {countReachableDistricts(floors, priceCeilings(cashManwon, cost))}개
           </p>

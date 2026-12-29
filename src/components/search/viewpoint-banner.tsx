@@ -1,5 +1,6 @@
 'use client'
 
+import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -30,7 +31,12 @@ export function ViewpointBanner({
   const [uploadFailed, setUploadFailed] = useState(false)
 
   if (!state.read) {
-    return <div className="h-[58px] rounded-lg border" aria-hidden />
+    return (
+      <div
+        className="min-h-16 rounded-2xl bg-primary-soft md:min-h-[76px]"
+        aria-hidden
+      />
+    )
   }
   const { draft } = state
 
@@ -77,11 +83,12 @@ export function ViewpointBannerView({
   return (
     <section
       aria-label="관점"
-      className="flex min-h-[58px] flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border px-4 py-3"
+      className="rise flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl bg-primary-soft py-2.5 pr-3 pl-5 md:min-h-[76px] md:gap-x-4 md:px-5 md:py-4"
+      style={{ '--i': 1 } as React.CSSProperties}
     >
       {viewpoint.kind === 'set' ? (
         <>
-          <p className="text-sm" aria-live="polite">
+          <p className="min-w-24 flex-1 text-sm break-keep" aria-live="polite">
             지금{' '}
             <strong className="font-semibold">
               {LEAN_LABELS[viewpoint.direction]} 관점
@@ -90,6 +97,7 @@ export function ViewpointBannerView({
           </p>
           <Button
             variant="outline"
+            className="shrink-0 bg-card px-3 hover:bg-grey-50 md:w-40 md:px-4"
             onClick={() => onSwitch(OTHER[viewpoint.direction])}
           >
             {LEAN_LABELS[OTHER[viewpoint.direction]]} 관점으로 전환
@@ -97,24 +105,37 @@ export function ViewpointBannerView({
         </>
       ) : viewpoint.kind === 'choose' ? (
         <>
-          <p className="text-sm">어느 관점으로 볼지 골라 주세요.</p>
+          <p className="min-w-24 flex-1 text-sm break-keep">
+            어느 관점으로 볼지 골라 주세요.
+          </p>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => onSwitch('residence')}>
+            <Button
+              variant="outline"
+              className="shrink-0 bg-card px-3 hover:bg-grey-50 md:px-4"
+              onClick={() => onSwitch('residence')}
+            >
               {LEAN_LABELS.residence} 관점
             </Button>
-            <Button variant="outline" onClick={() => onSwitch('asset')}>
+            <Button
+              variant="outline"
+              className="shrink-0 bg-card px-3 hover:bg-grey-50 md:px-4"
+              onClick={() => onSwitch('asset')}
+            >
               {LEAN_LABELS.asset} 관점
             </Button>
           </div>
         </>
       ) : (
         <>
-          <p className="text-sm">아직 관점을 정하지 않았습니다.</p>
+          <p className="min-w-24 flex-1 text-sm break-keep">
+            아직 관점을 정하지 않았습니다.
+          </p>
           <Link
             href="/onboarding"
-            className="tap-area text-sm font-medium underline underline-offset-4"
+            className="tap-area inline-flex items-center gap-0.5 text-sm font-semibold text-primary-soft-foreground"
           >
             관점 진단하기
+            <ChevronRight aria-hidden className="size-4" />
           </Link>
         </>
       )}

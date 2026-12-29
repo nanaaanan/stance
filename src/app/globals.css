@@ -10,6 +10,26 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-grey-50: var(--grey-50);
+  --color-grey-100: var(--grey-100);
+  --color-grey-200: var(--grey-200);
+  --color-grey-300: var(--grey-300);
+  --color-grey-400: var(--grey-400);
+  --color-grey-500: var(--grey-500);
+  --color-grey-600: var(--grey-600);
+  --color-grey-700: var(--grey-700);
+  --color-grey-800: var(--grey-800);
+  --color-grey-900: var(--grey-900);
+  --color-teal-50: var(--teal-50);
+  --color-teal-100: var(--teal-100);
+  --color-teal-500: var(--teal-500);
+  --color-teal-600: var(--teal-600);
+  --color-teal-650: var(--teal-650);
+  --color-teal-700: var(--teal-700);
+  --color-surface: var(--surface);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-sub-foreground: var(--sub-foreground);
   --color-foreground: var(--foreground);
   --font-sans:
     'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
@@ -17,6 +37,27 @@
     'Noto Sans KR', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji',
     'Segoe UI Symbol', sans-serif;
   --font-heading: var(--font-sans);
+  /* 글자 크기 단계
+     - 본문은 15px. 14px은 한글 본문으로 읽기에 작음
+     - 가장 작은 글자는 13px */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.55;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.45;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 1.35;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.33;
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 1.2;
+  --animate-rise: rise 0.6s var(--ease-out-soft) both;
+  --animate-pop: pop 0.45s var(--ease-spring) both;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -36,6 +77,8 @@
   --color-destructive: var(--destructive);
   --color-highlight-foreground: var(--highlight-foreground);
   --color-highlight: var(--highlight);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-soft-foreground: var(--ok-soft-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -52,13 +95,13 @@
   --color-brand-pupil: var(--stance-pupil);
   --color-brand-navy: var(--stance-navy);
   --color-brand-white: var(--stance-white);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.5rem;
+  --radius-4xl: 1.75rem;
 }
 
 :root {
@@ -69,45 +112,86 @@
   --stance-pupil: #142c2d;
   --stance-navy: #041b31;
   --stance-white: #ffffff;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
+  /* 회색은 푸른 기가 도는 한 계열
+     - 순수 회색과 섞으면 카드와 바탕의 온도가 달라 보임 */
+  --grey-50: #f9fafb;
+  --grey-100: #f2f4f6;
+  --grey-200: #e5e8eb;
+  --grey-300: #d1d6db;
+  --grey-400: #b0b8c1;
+  --grey-500: #7e8a98;
+  --grey-600: #5c6777;
+  --grey-700: #4e5968;
+  --grey-800: #333d4b;
+  --grey-900: #191f28;
+  /* 브랜드 터쿼이즈에서 밝기만 바꾼 단계
+     - 500이 로고의 터쿼이즈와 같은 값. 글자가 올라가지 않는 곳에만 사용
+     - 600부터 흰 글자와 대비 4.5 이상. 버튼 바탕은 600 */
+  --teal-50: #e6f7f7;
+  --teal-100: #c4ecec;
+  --teal-500: var(--stance-turquoise);
+  --teal-600: #00838a;
+  --teal-650: #007279;
+  --teal-700: #006e6e;
+
+  --background: #ffffff;
+  --foreground: var(--grey-900);
+  /* 카드 묶음 뒤에 까는 바탕 */
+  --surface: var(--grey-100);
+  --card: #ffffff;
+  --card-foreground: var(--grey-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--grey-900);
+  /* 버튼 바탕은 로고 터쿼이즈보다 한 단계 깊은 색, 글자는 흰색
+     - 로고 색 그대로는 흰 글자와 대비 2.8 */
+  --primary: var(--teal-600);
+  --primary-foreground: #ffffff;
+  /* 옅은 터쿼이즈 바탕과 그 위의 글자 */
+  --primary-soft: var(--teal-50);
+  --primary-soft-foreground: var(--teal-700);
+  --secondary: var(--grey-100);
+  --secondary-foreground: var(--grey-700);
+  --muted: var(--grey-100);
   /* 회색 바탕 위 본문 대비 4.5 이상이 되는 밝기 */
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  /* 판단이 필요한 배지 하나에만 쓰는 색
-     - 빨강, 파랑, 초록은 상승과 하락, 좋음과 나쁨으로 읽혀 피함 */
-  --highlight: oklch(0.45 0.15 285);
-  --highlight-foreground: oklch(1 0 0);
-  --border: oklch(0.922 0 0);
+  --muted-foreground: var(--grey-600);
+  /* 본문보다 한 단계 옅은 글자. 설명 문장 */
+  --sub-foreground: var(--grey-700);
+  --accent: var(--grey-100);
+  --accent-foreground: var(--grey-900);
+  --destructive: #d92f3f;
+  /* 판단이 필요한 배지 하나에만 쓰는 색. 로고의 네이비
+     - 빨강, 파랑, 초록은 상승과 하락, 좋음과 나쁨으로 읽혀 판정에 쓰지 않음
+     - 터쿼이즈는 누를 수 있는 것에만 쓰고 숫자와 판정에는 쓰지 않음 */
+  --highlight: var(--stance-navy);
+  --highlight-foreground: #ffffff;
+  /* 여정 지도에서 이 서비스의 출발점을 알리는 옅은 초록. 판정에는 쓰지 않음 */
+  --ok-soft: #e7f6ec;
+  --ok-soft-foreground: #1a7a3c;
+  --border: var(--grey-200);
   /* 입력칸 경계가 흰 바탕과 3 이상 대비되는 밝기
      - 구분선인 --border와 값이 달라야 함 */
-  --input: oklch(0.62 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --input: var(--grey-500);
+  --ring: var(--teal-600);
+  --chart-1: var(--grey-300);
+  --chart-2: var(--grey-500);
+  --chart-3: var(--grey-600);
+  --chart-4: var(--grey-700);
+  --chart-5: var(--grey-800);
+  --radius: 1rem;
+  --sidebar: var(--grey-50);
+  --sidebar-foreground: var(--grey-900);
+  --sidebar-primary: var(--teal-600);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--grey-100);
+  --sidebar-accent-foreground: var(--grey-900);
+  --sidebar-border: var(--grey-200);
+  --sidebar-ring: var(--teal-600);
+
+  /* 움직임의 곡선 둘
+     - 화면에 들어오는 것은 빠르게 출발해 천천히 멈춤
+     - 눌림과 튕김은 끝에서 살짝 넘쳤다가 돌아옴 */
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 @layer base {
@@ -115,10 +199,42 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    -webkit-tap-highlight-color: transparent;
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+    word-break: keep-all;
+    text-wrap: balance;
+  }
+  /* 마지막 줄에 낱말 하나만 떨어지지 않게 줄을 나눔 */
+  p,
+  li,
+  dd,
+  label {
+    word-break: keep-all;
+    text-wrap: pretty;
+  }
+}
+
+/* 시작 투명도를 0으로 두지 말 것
+   - 완전히 투명한 요소는 브라우저가 그린 것으로 치지 않음
+   - 화면에서 가장 큰 글자가 여기 걸리면 LCP 측정이 수 초 늦어짐 */
+@keyframes rise {
+  from {
+    opacity: 0.01;
+    transform: translateY(14px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
   }
 }
 
@@ -131,5 +247,147 @@
     content: '';
     position: absolute;
     inset: -0.75rem 0;
+  }
+}
+
+/* 누르면 살짝 줄어드는 반응
+   - 손을 떼기 전에 눌렸다는 것을 알림 */
+/* 지도 위의 단지 표시
+   - 지도 SDK가 만든 층 안에 들어가 Tailwind 클래스 대신 직접 적음
+   - 예산 안은 버튼과 같은 색, 밖과 예산 없음은 흰 바탕 */
+.map-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid var(--grey-300);
+  border-radius: 0.75rem;
+  background-color: #ffffff;
+  padding: 0.25rem 0.625rem;
+  color: var(--grey-800);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(25 31 40 / 0.14);
+}
+.map-pin[data-within='true'] {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: #ffffff;
+}
+.map-pin:hover,
+.map-pin:focus-visible {
+  z-index: 10;
+  outline: 2px solid var(--stance-navy);
+  outline-offset: 1px;
+}
+.map-pin-name {
+  display: none;
+  font-weight: 600;
+}
+.map-pin:hover .map-pin-name,
+.map-pin:focus-visible .map-pin-name {
+  display: block;
+}
+
+/* 고른 표시는 터쿼이즈 바탕에 흰 점, 흰 체크
+   - 브라우저 기본 모양(accent-color)은 밝은 색에서 안쪽을 검게 칠함 */
+@utility choice-radio {
+  appearance: none;
+  border-radius: 9999px;
+  border: 1.5px solid var(--grey-500);
+  background-color: #ffffff;
+  transition:
+    border-width 0.15s ease,
+    border-color 0.15s ease;
+  &:checked {
+    border: 6px solid var(--primary);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+@utility choice-check {
+  appearance: none;
+  border-radius: 0.375rem;
+  border: 1.5px solid var(--grey-500);
+  background: #ffffff center / 76% no-repeat;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+  &:checked {
+    border-color: var(--primary);
+    background-color: var(--primary);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E");
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility pressable {
+  transition:
+    transform 0.18s var(--ease-out-soft),
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
+/* 화면 아래에 붙는 버튼 자리
+   - 좁은 화면에서만 붙음. 넓은 화면에서는 제자리
+   - 위쪽은 바탕색으로 번져 뒤의 글이 버튼 뒤로 사라지듯 보임 */
+/* 폰의 아래 탭 줄이 차지하는 높이. 탭 줄이 없는 화면에서는 0
+   - 본문 아래 여백, 아래에 붙는 버튼, 스낵바가 같은 값을 씀 */
+body {
+  --tab-bar-h: 0px;
+}
+@media (width < 48rem) {
+  body:has([data-tab-bar]) {
+    --tab-bar-h: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@utility bottom-cta {
+  position: sticky;
+  bottom: var(--tab-bar-h);
+  z-index: 30;
+  margin-inline: -1.25rem;
+  padding: 1.5rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  /* 회색 쪽에서는 --cta-bg를 바탕색으로 바꿔 넘김 */
+  background: linear-gradient(
+    to top,
+    var(--cta-bg, var(--background)) 70%,
+    color-mix(in srgb, var(--cta-bg, var(--background)) 0%, transparent)
+  );
+  @media (width >= 48rem) {
+    position: static;
+    margin-inline: 0;
+    padding: 0;
+    background: none;
+  }
+}
+
+/* 차례로 올라오며 나타남. 순서는 --i로 넘김 */
+@utility rise {
+  animation: var(--animate-rise);
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+/* 움직임 줄이기 설정을 켠 기기
+   - 전환과 등장 효과를 모두 끔
+   - 내용은 처음부터 보이는 상태 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

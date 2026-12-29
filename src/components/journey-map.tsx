@@ -1,4 +1,4 @@
-import { ArrowUp, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { journey } from '@/lib/config'
 
 // 단계 이름과 순서를 이 파일에 적지 말 것
@@ -19,6 +19,7 @@ const CAPTIONS: Record<string, string | undefined> = {
   visit: '가서 본다',
 }
 
+const STANCE_START_KEY = 'viewpoint'
 const USUAL_START_KEY = 'search'
 
 export function JourneyMap() {
@@ -26,36 +27,39 @@ export function JourneyMap() {
     <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
       <section
         aria-labelledby="journey-stance"
-        className="rounded-lg border-2 border-primary p-5 md:p-6"
+        className="rounded-3xl bg-surface p-5 md:p-8"
       >
-        <h2 id="journey-stance" className="text-sm font-semibold">
-          stance 가 함께 갑니다
+        <h2
+          id="journey-stance"
+          className="text-lg font-bold text-foreground md:text-xl"
+        >
+          stance가 함께 갑니다
         </h2>
         {/* role="list" 를 지우지 말 것
             - Tailwind 기본 스타일이 list-style 을 없앰
             - Safari 의 VoiceOver 는 list-style 이 없는 목록을 목록으로 읽지 않음 */}
-        <ol role="list" className="mt-5 grid gap-4 md:grid-cols-4 md:gap-3">
-          {stanceSteps.map((step, index) => (
+        <ol role="list" className="mt-5 grid gap-2.5 md:grid-cols-2">
+          {stanceSteps.map((step) => (
             <li
               key={step.key}
-              className="relative flex flex-wrap items-center gap-x-3 gap-y-1 md:flex-col md:flex-nowrap md:text-center"
+              className="flex min-h-18 flex-wrap items-center gap-x-3.5 gap-y-1 rounded-2xl bg-card px-4 py-3.5 md:content-start"
             >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-grey-800 text-sm font-bold text-white">
                 {step.order}
               </span>
-              <span className="font-semibold">{step.name}</span>
-              <span className="text-sm text-muted-foreground">
-                {CAPTIONS[step.key]}
+              <span className="flex flex-col">
+                <span className="text-base font-bold">{step.name}</span>
+                <span className="text-sm text-muted-foreground">
+                  {CAPTIONS[step.key]}
+                </span>
               </span>
-              {index < stanceSteps.length - 1 ? (
-                <ChevronRight
-                  aria-hidden
-                  className="absolute top-1.5 -right-1.5 hidden size-4 translate-x-1/2 text-muted-foreground md:block"
-                />
+              {step.key === STANCE_START_KEY ? (
+                <p className="basis-full rounded-lg bg-ok-soft px-3 py-1.5 text-center text-xs font-semibold text-ok-soft-foreground">
+                  stance는 여기서 시작합니다
+                </p>
               ) : null}
               {step.key === USUAL_START_KEY ? (
-                <p className="flex basis-full items-center gap-1 pl-10 text-sm font-medium md:mt-2 md:basis-auto md:flex-col md:pl-0 md:whitespace-nowrap">
-                  <ArrowUp aria-hidden className="size-4 shrink-0" />
+                <p className="basis-full rounded-lg bg-grey-100 px-3 py-1.5 text-center text-xs font-semibold text-grey-700">
                   대부분의 앱은 여기서 시작합니다
                 </p>
               ) : null}
@@ -66,37 +70,40 @@ export function JourneyMap() {
 
       <section
         aria-labelledby="journey-outside"
-        className="rounded-lg border border-dashed border-muted-foreground/40 p-5 md:p-6"
+        className="rounded-3xl bg-surface p-5 md:p-8"
       >
         <h2
           id="journey-outside"
-          className="text-sm font-semibold text-muted-foreground"
+          className="text-lg font-bold text-sub-foreground md:text-xl"
         >
           여기부터는
         </h2>
         <ol
           role="list"
-          className="mt-5 flex flex-wrap items-center gap-x-1 gap-y-3"
+          className="mt-5 flex flex-wrap items-center gap-x-1 gap-y-3 lg:flex-col lg:items-start"
         >
           {outsideSteps.map((step, index) => (
-            <li key={step.key} className="flex items-center gap-1">
+            <li key={step.key} className="flex items-center gap-1 lg:gap-2.5">
               {index > 0 ? (
                 <ChevronRight
                   aria-hidden
-                  className="size-4 text-muted-foreground"
+                  className="size-4 text-muted-foreground lg:hidden"
                 />
               ) : null}
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs text-muted-foreground">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-card text-xs font-semibold text-muted-foreground">
                 {step.order}
               </span>
-              <span className="text-sm">{step.name}</span>
+              <span className="text-sm font-medium text-sub-foreground">
+                {step.name}
+              </span>
             </li>
           ))}
         </ol>
-        <p className="mt-5 text-sm text-muted-foreground">
-          중개사, 법무사, 세무사
+        <p className="mt-5 text-sm break-keep text-muted-foreground">
+          중개사, 법무사, 세무사와 진행하는 단계입니다.
+          <br />
+          기한은 법이 정합니다.
         </p>
-        <p className="text-sm text-muted-foreground">기한은 법이 정합니다</p>
       </section>
     </div>
   )

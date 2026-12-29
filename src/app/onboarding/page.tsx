@@ -31,28 +31,30 @@ export default async function OnboardingPage({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-10 md:py-14">
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">
-          {step} / {TOTAL_STEPS}
-        </p>
-        <div
-          role="progressbar"
-          aria-label="온보딩 진행률"
-          aria-valuemin={1}
-          aria-valuemax={TOTAL_STEPS}
-          aria-valuenow={step}
-          aria-valuetext={`${TOTAL_STEPS}단계 중 ${step}단계`}
-          className="h-2 w-full overflow-hidden rounded-full bg-muted"
-        >
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-5 pb-10 md:py-14">
+      <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col gap-8 pt-4 md:min-h-0 md:pt-0">
+        <div className="flex flex-col gap-2">
           <div
-            className="h-full rounded-full bg-primary transition-[width]"
-            style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
-          />
+            role="progressbar"
+            aria-label="온보딩 진행률"
+            aria-valuemin={1}
+            aria-valuemax={TOTAL_STEPS}
+            aria-valuenow={step}
+            aria-valuetext={`${TOTAL_STEPS}단계 중 ${step}단계`}
+            className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+              style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
+            />
+          </div>
+          <p className="text-xs font-medium text-muted-foreground tabular-nums">
+            {step} / {TOTAL_STEPS}
+          </p>
         </div>
-      </div>
 
-      <StepQuestion step={step} />
+        <StepQuestion step={step} />
+      </div>
 
       <SkipLink />
 

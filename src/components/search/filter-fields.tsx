@@ -3,6 +3,7 @@
 import { useId } from 'react'
 import type { District } from '@/lib/config'
 import { AREA_BANDS, type SearchFilters } from '@/lib/domain/search-query'
+import { SelectBox } from '@/components/ui/select-box'
 import { BAND_NAMES } from './band-names'
 
 const ALL = ''
@@ -22,12 +23,13 @@ export function FilterFields({
   const id = useId()
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-sgg`} className="text-sm font-semibold">
-          구
+          지역
         </label>
-        <select
+        <SelectBox
+          wrapClassName="flex"
           id={`${id}-sgg`}
           value={value.sggCd ?? ALL}
           onChange={(event) =>
@@ -36,7 +38,7 @@ export function FilterFields({
               sggCd: event.target.value === ALL ? null : event.target.value,
             })
           }
-          className="h-10 rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="h-14 rounded-2xl border border-input bg-background pl-4 text-base outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25"
         >
           <option value={ALL}>서울 전체</option>
           {districts.map((district) => (
@@ -44,22 +46,22 @@ export function FilterFields({
               {district.name}
             </option>
           ))}
-        </select>
+        </SelectBox>
       </div>
 
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-semibold">면적</legend>
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-2 text-sm font-semibold">면적</legend>
         {[null, ...AREA_BANDS].map((band) => (
           <label
             key={band ?? ALL}
-            className="flex min-h-9 items-center gap-2 text-sm"
+            className="pressable flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 py-1 text-sm has-checked:bg-primary-soft has-checked:font-semibold"
           >
             <input
               type="radio"
               name={`${id}-area`}
               checked={value.areaBand === band}
               onChange={() => onChange({ ...value, areaBand: band })}
-              className="size-4 accent-foreground"
+              className="choice-radio size-5 shrink-0"
             />
             {band === null ? '전체' : BAND_NAMES[band]}
           </label>

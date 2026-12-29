@@ -115,7 +115,7 @@ export function StepQuestion({ step }: { step: number }) {
     state.resumedFromStep > 5
 
   return (
-    <div className="flex flex-col gap-8">
+    <div key={question.id} className="rise flex flex-1 flex-col gap-8">
       <h1
         id={HEADING_ID}
         ref={headingRef}
@@ -125,7 +125,7 @@ export function StepQuestion({ step }: { step: number }) {
         {question.question}
       </h1>
       {resumedPastBudget && isBudgetAmountQuestionId(question.id) ? (
-        <p className="rounded-lg bg-muted px-4 py-3 text-sm">
+        <p className="rounded-2xl bg-muted px-5 py-4 text-sm text-sub-foreground">
           {REENTER_NOTICE}
         </p>
       ) : null}
@@ -339,13 +339,28 @@ function ChoiceStep({
   const router = useRouter()
   const { register, control } = useFormContext<OnboardingFormValues>()
   const answer = useWatch({ control, name })
+  const advance = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(advance.current), [])
+
+  // 손가락이나 마우스로 고르면 바로 다음 질문으로 넘어감
+  //   - 고른 표시가 보인 뒤에 넘어가도록 잠깐 기다림
+  //   - 키보드와 읽기 프로그램은 제외. 화살표로 옮길 때마다 화면이 넘어가면 안 됨
+  //   - 마지막 단계는 제외. 저장이 일어나는 단계라 버튼으로만 진행
+  const byPointer = useRef(false)
+  function advanceOnPick() {
+    clearTimeout(advance.current)
+    const pointed = byPointer.current
+    byPointer.current = false
+    if (onFinish || !pointed) return
+    advance.current = setTimeout(() => router.push(stepHref(step + 1)), 280)
+  }
 
   return (
     <>
       <div
         role="radiogroup"
         aria-labelledby={HEADING_ID}
-        aria-describedby={answer ? undefined : HINT_ID}
+        aria-describedby={HINT_ID}
         className="flex flex-col gap-3"
       >
         {options.map((option) => {
@@ -354,27 +369,29 @@ function ChoiceStep({
             <label
               key={option.id}
               htmlFor={inputId}
-              className="flex cursor-pointer items-center gap-3 rounded-lg border border-border px-4 py-3 has-checked:border-primary has-checked:bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+              onPointerDown={() => {
+                byPointer.current = true
+              }}
+              className="pressable flex min-h-16 cursor-pointer items-center gap-3.5 rounded-2xl bg-muted px-5 py-4 text-base font-medium text-grey-800 has-checked:bg-primary-soft has-checked:font-semibold has-checked:text-primary-soft-foreground has-checked:inset-ring-2 has-checked:inset-ring-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/40"
             >
               <input
                 id={inputId}
                 type="radio"
                 value={option.id}
-                className="size-4 accent-primary"
+                className="size-5.5 shrink-0 appearance-none rounded-full border-[1.5px] border-grey-500 bg-white transition-[border-width,border-color] checked:border-[7px] checked:border-primary"
                 {...register(name)}
+                onClick={advanceOnPick}
               />
               <span>{option.label}</span>
             </label>
           )
         })}
       </div>
-      {answer ? null : (
-        <p id={HINT_ID} className="text-sm text-muted-foreground">
-          {step < TOTAL_STEPS
-            ? '하나를 고르면 다음으로 갈 수 있습니다.'
-            : '하나를 고르면 결과를 볼 수 있습니다.'}
-        </p>
-      )}
+      <p id={HINT_ID} className="text-sm text-muted-foreground">
+        {step < TOTAL_STEPS
+          ? '하나를 고르면 다음 질문으로 넘어갑니다.'
+          : '하나를 고르면 결과를 볼 수 있습니다.'}
+      </p>
       <StepNav
         step={step}
         canGoNext={Boolean(answer) && !finishing}
@@ -412,7 +429,7 @@ function AmountStep({
   }
 
   return (
-    <form noValidate onSubmit={goNext} className="flex flex-col gap-8">
+    <form noValidate onSubmit={goNext} className="flex flex-1 flex-col gap-8">
       <AmountField
         labelledBy={HEADING_ID}
         idPrefix="onboarding"
@@ -452,20 +469,28 @@ function StepNav({
   nextLabel?: string
 }) {
   return (
-    <nav aria-label="단계 이동" className="flex items-center justify-between">
+    <nav
+      aria-label="단계 이동"
+      className="bottom-cta mt-auto flex items-center gap-2.5 md:mt-0 md:justify-between"
+    >
       {step > 1 ? (
         <Link
           href={stepHref(step - 1)}
-          className={buttonVariants({ variant: 'outline', size: 'lg' })}
+          className={buttonVariants({
+            variant: 'outline',
+            size: 'lg',
+            className: 'w-24 md:w-auto',
+          })}
         >
           이전
         </Link>
       ) : (
-        <span />
+        <span className="hidden md:block" />
       )}
       <Button
         type={onNext ? 'button' : 'submit'}
         size="lg"
+        className="flex-1 md:min-w-40 md:flex-none"
         disabled={!canGoNext}
         onClick={onNext}
       >

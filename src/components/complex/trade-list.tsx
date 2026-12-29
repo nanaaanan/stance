@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { FactBadge } from '@/components/data-state/fact-badge'
+import { buttonVariants } from '@/components/ui/button'
 import type { TradeRow } from '@/lib/data/complex'
 import { formatManwon } from '@/lib/domain/budget-input'
 import {
@@ -41,27 +42,41 @@ function TradeItem({ trade, pending }: { trade: TradeRow; pending: boolean }) {
   const counted = mark === null
 
   return (
-    <li className="flex flex-col gap-1 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+    <li className="flex flex-col gap-1.5 py-4 first:pt-0">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="flex flex-wrap gap-x-1 text-sm text-sub-foreground tabular-nums">
+            <span className="w-full sm:w-auto">
+              {formatDealDate(trade.dealDate)},
+            </span>
+            <span>전용 {formatArea(trade.areaM2)},</span>
+            <span>
+              {formatFloor(trade.floor)}
+              {trade.tradeCount > 1 ? ',' : null}
+            </span>
+            {trade.tradeCount > 1 ? (
+              <span>같은 조건 {trade.tradeCount}건</span>
+            ) : null}
+          </p>
+          {mark !== null || pending ? (
+            <div className="flex flex-wrap gap-1">
+              {mark !== null ? (
+                <FactBadge>{MARK_BADGES[mark]}</FactBadge>
+              ) : null}
+              {pending ? <FactBadge>신고 기한 안</FactBadge> : null}
+            </div>
+          ) : null}
+        </div>
         <p
           className={cn(
-            'text-base font-semibold tabular-nums',
+            'shrink-0 text-base font-bold tabular-nums',
             !counted && 'font-normal text-muted-foreground',
             mark === 'cancelled' && 'line-through',
           )}
         >
           {formatManwon(trade.amountManwon)}
         </p>
-        <div className="flex flex-wrap gap-1">
-          {mark !== null ? <FactBadge>{MARK_BADGES[mark]}</FactBadge> : null}
-          {pending ? <FactBadge>신고 기한 안</FactBadge> : null}
-        </div>
       </div>
-      <p className="text-sm text-muted-foreground tabular-nums">
-        {formatDealDate(trade.dealDate)}, 전용 {formatArea(trade.areaM2)},{' '}
-        {formatFloor(trade.floor)}
-        {trade.tradeCount > 1 ? `, 같은 조건 ${trade.tradeCount}건` : null}
-      </p>
       {note !== null ? (
         <p className="text-xs text-muted-foreground">{note}</p>
       ) : null}
@@ -98,86 +113,97 @@ export function TradeList({
   summary?: ReactNode
   actions?: ReactNode
 }) {
+  const ungrouped = active?.kind === 'ungrouped'
+  const hasHead = tabs.length > 1 || ungrouped || !!actions || !!summary
   return (
     <div className="flex flex-col gap-3">
-      {tabs.length > 1 ? (
-        <nav aria-label="평형" className="flex flex-wrap gap-2">
-          {tabs.map((tab) => {
-            const current = tab.id === active?.id
-            return (
-              <Link
-                key={tab.id}
-                href={detailHref(aptSeq, { tab: tab.id, pages: 1 })}
-                aria-current={current ? 'page' : undefined}
-                // 탭을 바꿔도 보던 자리에 머묾
-                scroll={false}
-                className={cn(
-                  'rounded-md border px-3 py-1.5 text-sm tabular-nums',
-                  current
-                    ? 'border-foreground font-semibold'
-                    : 'text-muted-foreground',
-                )}
-              >
-                {tabName(tab)}
-              </Link>
-            )
-          })}
-        </nav>
-      ) : null}
+      {hasHead ? (
+        <div className="flex flex-col gap-5 rounded-3xl bg-card p-5 md:p-7">
+          {tabs.length > 1 ? (
+            <nav aria-label="평형" className="flex flex-wrap gap-2">
+              {tabs.map((tab) => {
+                const current = tab.id === active?.id
+                return (
+                  <Link
+                    key={tab.id}
+                    href={detailHref(aptSeq, { tab: tab.id, pages: 1 })}
+                    aria-current={current ? 'page' : undefined}
+                    // 탭을 바꿔도 보던 자리에 머묾
+                    scroll={false}
+                    className={cn(
+                      'pressable inline-flex h-11 items-center rounded-xl px-4 text-sm tabular-nums',
+                      current
+                        ? 'bg-primary-soft font-bold text-primary-soft-foreground'
+                        : 'bg-muted font-medium text-sub-foreground hover:bg-grey-200',
+                    )}
+                  >
+                    {tabName(tab)}
+                  </Link>
+                )
+              })}
+            </nav>
+          ) : null}
 
-      {active?.kind === 'ungrouped' ? (
-        <p className="text-sm text-muted-foreground">
-          어느 평형으로도 묶지 못한 면적의 거래입니다.
-        </p>
-      ) : null}
-
-      {actions}
-
-      {summary}
-
-      {total === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          수집한 기간에 신고된 매매 거래가 없습니다.
-        </p>
-      ) : (
-        <>
-          <ul className="divide-y">
-            {trades.map((trade) => (
-              <TradeItem
-                key={trade.id}
-                trade={trade}
-                pending={
-                  reportDeadlineDays !== null &&
-                  isReportPending(trade.dealDate, asOf, reportDeadlineDays)
-                }
-              />
-            ))}
-          </ul>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* 건이라고 쓰지 말 것
-                  - 한 줄에 같은 조건의 거래 여러 건이 들어 있을 수 있음 */}
-            <p className="text-sm text-muted-foreground tabular-nums">
-              신고 내역 {total}개 중 {trades.length}개
+          {ungrouped ? (
+            <p className="text-sm text-sub-foreground">
+              어느 평형으로도 묶지 못한 면적의 거래입니다.
             </p>
-            {trades.length >= total ? null : pages >= MAX_TRADE_PAGES ? (
-              <p className="text-sm text-muted-foreground">
-                최근 {MAX_TRADE_PAGES * TRADE_PAGE_SIZE}개까지 보입니다.
+          ) : null}
+
+          {actions}
+
+          {summary}
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-4 rounded-3xl bg-card p-5 md:p-7">
+        {total === 0 ? (
+          <p className="text-sm text-sub-foreground">
+            수집한 기간에 신고된 매매 거래가 없습니다.
+          </p>
+        ) : (
+          <>
+            <ul className="divide-y divide-border">
+              {trades.map((trade) => (
+                <TradeItem
+                  key={trade.id}
+                  trade={trade}
+                  pending={
+                    reportDeadlineDays !== null &&
+                    isReportPending(trade.dealDate, asOf, reportDeadlineDays)
+                  }
+                />
+              ))}
+            </ul>
+            <div className="flex flex-col gap-3">
+              {trades.length >= total ? null : pages >= MAX_TRADE_PAGES ? (
+                <p className="text-sm text-muted-foreground">
+                  최근 {MAX_TRADE_PAGES * TRADE_PAGE_SIZE}개까지 보입니다.
+                </p>
+              ) : (
+                <Link
+                  href={detailHref(aptSeq, {
+                    tab: active?.id ?? null,
+                    pages: pages + 1,
+                  })}
+                  scroll={false}
+                  className={cn(
+                    buttonVariants({ variant: 'outline' }),
+                    'w-full',
+                  )}
+                >
+                  더 보기
+                </Link>
+              )}
+              {/* 건이라고 쓰지 말 것
+                    - 한 줄에 같은 조건의 거래 여러 건이 들어 있을 수 있음 */}
+              <p className="text-center text-xs text-muted-foreground tabular-nums">
+                신고 내역 {total}개 중 {trades.length}개
               </p>
-            ) : (
-              <Link
-                href={detailHref(aptSeq, {
-                  tab: active?.id ?? null,
-                  pages: pages + 1,
-                })}
-                scroll={false}
-                className="tap-area text-sm underline underline-offset-4"
-              >
-                더 보기
-              </Link>
-            )}
-          </div>
-        </>
-      )}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   )
 }

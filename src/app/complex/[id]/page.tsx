@@ -1,3 +1,6 @@
+import { StreetView } from '@/components/complex/street-view'
+import { KAKAO_MAP_KEY } from '@/lib/kakao-map'
+import { ChevronLeft } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -22,6 +25,7 @@ import {
 } from '@/components/complex/stress-card'
 import { TradeList } from '@/components/complex/trade-list'
 import { MissingValue } from '@/components/data-state/missing-value'
+import { HelpTip } from '@/components/ui/help-tip'
 import { ViewpointBanner } from '@/components/search/viewpoint-banner'
 import { config, districts, journey } from '@/lib/config'
 import {
@@ -176,11 +180,13 @@ export default async function ComplexPage({ params, searchParams }: Props) {
   if (!header.ok) {
     console.error('단지 읽기 실패:', header.code)
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-8">
-        <h1 className="text-2xl font-bold">단지</h1>
-        <p className="text-sm">
-          단지 정보를 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
-        </p>
+      <div className="bg-surface">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-5 py-8">
+          <h1 className="px-1 pb-2 text-2xl font-bold">단지</h1>
+          <p className="rounded-3xl bg-card p-5 text-sm md:p-7">
+            단지 정보를 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
+          </p>
+        </div>
       </div>
     )
   }
@@ -362,153 +368,192 @@ export default async function ComplexPage({ params, searchParams }: Props) {
       ? null
       : pendingSince(asOfIso, REPORT_DEADLINE_DAYS)
   const builtYear = approvalYear(complex.approvalDate)
+  const tradesTitle = (
+    <h2 id="complex-trades" className="text-xl font-bold">
+      매매 실거래
+    </h2>
+  )
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 md:py-10">
-      <div className="flex flex-col gap-2">
+    <div className="bg-surface">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-5 py-8 max-md:pb-28 md:py-10">
+        {/* 등장 움직임(rise)을 주지 말 것
+            - transform이 걸리면 안쪽의 화면 고정 저장 줄이 이 상자를 기준으로 붙음 */}
         <Link
           href={`/search?sgg=${complex.sggCd}`}
-          className="tap-area self-start text-sm text-muted-foreground underline underline-offset-4"
+          className="tap-area pressable inline-flex items-center gap-0.5 self-start text-sm font-semibold text-primary-soft-foreground"
         >
+          <ChevronLeft aria-hidden className="size-4" />
           {districtName} 검색으로
         </Link>
-        <h1 className="text-2xl font-bold">{complex.aptName}</h1>
-        <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-          <div className="flex gap-2">
-            <dt>준공연도</dt>
-            <dd className="tabular-nums">
-              {builtYear !== null ? (
-                `${builtYear}년`
-              ) : (
-                <MissingValue reason="단지 명부에서 사용승인일을 확인하지 못했습니다." />
-              )}
-            </dd>
-          </div>
-          <div className="flex gap-2">
-            <dt>세대수</dt>
-            <dd className="tabular-nums">
-              {complex.households !== null ? (
-                `${complex.households}세대`
-              ) : (
-                <MissingValue reason="단지 명부에서 세대수를 확인하지 못했습니다." />
-              )}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      <ViewpointBanner />
-
-      <section aria-labelledby="complex-stress" className="flex flex-col gap-2">
-        <h2 id="complex-stress" className="text-lg font-semibold">
-          상환 부담
-        </h2>
-        <StressCard
-          basis={stressBasis}
-          budget={stressBudget}
-          policy={{
-            mortgageRatePercent: config.market.mortgageRate.ratePercent,
-            termYears: config.assumptions.termYears,
-            dsrLimitPercent: config.regulation.loan.dsr.limitPercent,
-          }}
-          scenario={config.assumptions.stressScenario}
-        />
-      </section>
-
-      <section
-        aria-labelledby="complex-indicators"
-        className="flex flex-col gap-2"
-      >
-        <h2 id="complex-indicators" className="text-lg font-semibold">
-          지표
-        </h2>
-        <Indicators
-          nearest={nearest}
-          metersPerMinute={config.assumptions.walkMetersPerMinute}
-          // 거래를 읽지 못했거나 다 읽지 못했으면 직전 거래 비교를 내지 않음
-          //   - 거래가 모자란 것으로 읽히지 않게 함
-          groupName={group !== null && comparable ? tabName(group) : null}
-          change={change}
-          crossing={
-            trades.ok && coversWindow
-              ? crossingSentence(trades.rows, fitInput)
-              : null
-          }
-          rent={rent}
-          management={management}
-        />
-      </section>
-
-      <section aria-labelledby="complex-trades" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="complex-trades" className="text-lg font-semibold">
-            매매 실거래
-          </h2>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {asOfDate
-              ? `데이터 기준 ${asOfDate}`
-              : '데이터 기준일을 확인하지 못했습니다'}
-          </p>
-        </div>
-        {since !== null ? (
-          <p className="text-sm text-muted-foreground">
-            {formatDealDate(since)} 이후 계약은 신고 기한 안입니다.{' '}
-            {describeDataState({ kind: 'count_pending' }).message}
-          </p>
-        ) : null}
-        {trades.ok ? (
-          <TradeList
-            aptSeq={aptSeq}
-            tabs={tabs}
-            active={active}
-            trades={trades.rows.slice(0, detail.pages * TRADE_PAGE_SIZE)}
-            total={trades.total}
-            pages={detail.pages}
-            asOf={asOfIso}
-            reportDeadlineDays={REPORT_DEADLINE_DAYS}
-            actions={
-              <SaveButton
-                key={`${saveTarget.aptSeq}|${saveTarget.groupId ?? ''}`}
-                target={saveTarget}
-                initialSaved={savedState.ok ? savedState.saved : null}
-                saveLabel={
-                  active?.kind === 'group'
-                    ? `${tabName(active)} 저장`
-                    : '단지 저장'
-                }
-                showListLink
-              />
-            }
-            summary={
-              summary !== null ? (
-                <GroupSummaryView
-                  summary={summary}
-                  budget={budget}
-                  thin={thin}
-                  alternatives={alternatives}
+        <ViewpointBanner />
+        <div className="flex flex-col gap-4 px-1 pt-3 pb-3">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6">
+            <div className="flex flex-col gap-2">
+              <h1 className="text-2xl font-bold">{complex.aptName}</h1>
+              <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                <div className="flex gap-2">
+                  <dt>준공연도</dt>
+                  <dd className="font-semibold text-sub-foreground tabular-nums">
+                    {builtYear !== null ? (
+                      `${builtYear}년`
+                    ) : (
+                      <MissingValue reason="단지 명부에서 사용승인일을 확인하지 못했습니다." />
+                    )}
+                  </dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt>세대수</dt>
+                  <dd className="font-semibold text-sub-foreground tabular-nums">
+                    {complex.households !== null ? (
+                      `${complex.households}세대`
+                    ) : (
+                      <MissingValue reason="단지 명부에서 세대수를 확인하지 못했습니다." />
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            {trades.ok ? (
+              // 폰에서는 화면 아래에 붙여 스크롤해도 저장할 수 있게 함
+              //   - 아래 여백은 맨 바깥 div의 max-md:pb-28과 짝
+              <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-(--tab-bar-h) max-md:z-30 max-md:border-t max-md:border-grey-200 max-md:bg-background max-md:px-5 max-md:py-2.5 max-md:[&_button[aria-pressed]]:h-12 max-md:[&_button[aria-pressed]]:flex-1">
+                <SaveButton
+                  key={`${saveTarget.aptSeq}|${saveTarget.groupId ?? ''}`}
+                  target={saveTarget}
+                  initialSaved={savedState.ok ? savedState.saved : null}
+                  saveLabel={
+                    active?.kind === 'group'
+                      ? `${tabName(active)} 저장`
+                      : '단지 저장'
+                  }
+                  showListLink
+                  help="detail"
                 />
-              ) : null
-            }
-          />
-        ) : (
-          <p className="text-sm">
-            거래 목록을 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
-          </p>
-        )}
-      </section>
+              </div>
+            ) : null}
+          </div>
+        </div>
+        {KAKAO_MAP_KEY !== '' &&
+        complex.lat !== null &&
+        complex.lon !== null ? (
+          <StreetView lat={complex.lat} lon={complex.lon} />
+        ) : null}
 
-      <p className="text-sm text-muted-foreground">
-        여기서는 신고된 실거래만 보여 드립니다. 지금 나와 있는 매물과 호가는{' '}
-        <a
-          href={LISTING_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="tap-area underline underline-offset-4"
+        <section
+          aria-labelledby="complex-stress"
+          className="rise flex flex-col gap-3 pt-6"
+          style={{ '--i': 2 } as React.CSSProperties}
         >
-          네이버페이 부동산에서 확인
-        </a>
-        해 보세요.
-      </p>
+          <h2 id="complex-stress" className="px-1 text-xl font-bold">
+            상환 부담
+          </h2>
+          <div className="rounded-3xl bg-card p-5 md:p-7">
+            <StressCard
+              basis={stressBasis}
+              budget={stressBudget}
+              policy={{
+                mortgageRatePercent: config.market.mortgageRate.ratePercent,
+                termYears: config.assumptions.termYears,
+                dsrLimitPercent: config.regulation.loan.dsr.limitPercent,
+              }}
+              scenario={config.assumptions.stressScenario}
+            />
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="complex-indicators"
+          className="rise flex flex-col gap-3 pt-6"
+          style={{ '--i': 3 } as React.CSSProperties}
+        >
+          <h2 id="complex-indicators" className="px-1 text-xl font-bold">
+            지표
+          </h2>
+          <div className="rounded-3xl bg-card p-5 md:p-7">
+            <Indicators
+              nearest={nearest}
+              metersPerMinute={config.assumptions.walkMetersPerMinute}
+              // 거래를 읽지 못했거나 다 읽지 못했으면 직전 거래 비교를 내지 않음
+              //   - 거래가 모자란 것으로 읽히지 않게 함
+              groupName={group !== null && comparable ? tabName(group) : null}
+              change={change}
+              crossing={
+                trades.ok && coversWindow
+                  ? crossingSentence(trades.rows, fitInput)
+                  : null
+              }
+              rent={rent}
+              management={management}
+            />
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="complex-trades"
+          className="flex flex-col gap-3 pt-6"
+        >
+          <div className="relative flex flex-col gap-1 px-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {since !== null ? (
+                <HelpTip
+                  label="신고 기한 안내"
+                  anchor="parent"
+                  note={`${formatDealDate(since)} 이후 계약은 신고 기한 안입니다. ${describeDataState({ kind: 'count_pending' }).message}`}
+                >
+                  {tradesTitle}
+                </HelpTip>
+              ) : (
+                tradesTitle
+              )}
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {asOfDate
+                  ? `데이터 기준 ${asOfDate}`
+                  : '데이터 기준일을 확인하지 못했습니다'}
+              </p>
+            </div>
+          </div>
+          {trades.ok ? (
+            <TradeList
+              aptSeq={aptSeq}
+              tabs={tabs}
+              active={active}
+              trades={trades.rows.slice(0, detail.pages * TRADE_PAGE_SIZE)}
+              total={trades.total}
+              pages={detail.pages}
+              asOf={asOfIso}
+              reportDeadlineDays={REPORT_DEADLINE_DAYS}
+              summary={
+                summary !== null ? (
+                  <GroupSummaryView
+                    summary={summary}
+                    budget={budget}
+                    thin={thin}
+                    alternatives={alternatives}
+                  />
+                ) : null
+              }
+            />
+          ) : (
+            <p className="rounded-3xl bg-card p-5 text-sm md:p-7">
+              거래 목록을 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주세요.
+            </p>
+          )}
+        </section>
+
+        <p className="px-1 pt-3 text-sm text-muted-foreground">
+          여기서는 신고된 실거래만 보여 드립니다. 지금 나와 있는 매물과 호가는{' '}
+          <a
+            href={LISTING_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="tap-area underline underline-offset-4"
+          >
+            네이버페이 부동산에서 확인
+          </a>
+          해 보세요.
+        </p>
+      </div>
     </div>
   )
 }

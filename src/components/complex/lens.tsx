@@ -51,10 +51,13 @@ export function LensOrderView({
   lean: Lean | null
 }) {
   return (
-    <ul className="divide-y">
+    <ul className="divide-y divide-border">
       {INDICATOR_ORDER[lean ?? 'residence'].map((key) =>
         items[key] ? (
-          <li key={key} className="flex flex-col gap-1 py-3">
+          <li
+            key={key}
+            className="flex flex-col gap-1.5 py-5 first:pt-0 last:pb-0"
+          >
             {items[key]}
           </li>
         ) : null,

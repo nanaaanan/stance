@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { HelpTip } from '@/components/ui/help-tip'
 import { ensureAnonymousSession } from '@/lib/supabase/anonymous-session'
 
 type Outcome = 'ok' | 'no_candidates' | 'failed'
@@ -44,13 +45,23 @@ export function DemoSeedButton() {
   }
 
   return (
-    <div className="flex flex-col items-center gap-2">
-      <Button variant="outline" disabled={busy} onClick={add}>
-        {busy ? '넣는 중' : '체험 데이터로 둘러보기'}
-      </Button>
-      <p className="text-sm text-muted-foreground">
-        예시 표시가 붙은 저장 단지와 임장 기록이 내 목록에만 들어갑니다.
-      </p>
+    <div className="flex w-full flex-col items-center gap-3">
+      <HelpTip
+        label="체험 데이터 안내"
+        note="예시 표시가 붙은 저장 단지와 임장 기록이 내 목록에만 들어갑니다."
+        className="flex w-full"
+        outside
+      >
+        <Button
+          variant="outline"
+          size="lg"
+          className="min-w-0 flex-1"
+          disabled={busy}
+          onClick={add}
+        >
+          {busy ? '넣는 중' : '체험 데이터로 둘러보기'}
+        </Button>
+      </HelpTip>
       {outcome === 'failed' ? (
         <p role="alert" className="text-sm">
           체험 데이터를 넣지 못했습니다. 잠시 뒤 다시 눌러 주세요.
@@ -83,7 +94,7 @@ export function ExampleNotice() {
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md bg-muted px-3 py-2 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl bg-card px-5 py-4 text-sm">
       <p>
         예시 표시가 붙은 것은 체험용으로 넣은 것입니다. 지우면 고친 내용도 함께
         사라집니다.

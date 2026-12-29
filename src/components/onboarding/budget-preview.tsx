@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { GroupCard } from '@/components/search/group-card'
@@ -10,7 +11,7 @@ import { PreviewGate } from './preview-gate'
 const DISTRICT_NAMES = new Map(districts.map((d) => [d.code, d.name]))
 
 const linkClass =
-  'tap-area self-start text-sm font-medium underline underline-offset-4'
+  'tap-area inline-flex items-center gap-0.5 self-start text-sm font-semibold text-primary-soft-foreground'
 
 // 저장한 예산으로 볼 수 있는 곳의 앞머리
 //   - 덧붙이는 정보라 읽지 못하면 아무것도 그리지 않음
@@ -49,17 +50,18 @@ export async function BudgetPreview() {
       <PreviewGate budgetManwon={budgetManwon}>
         <section
           aria-labelledby="result-preview"
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-3 rounded-3xl bg-card p-5 md:p-7"
         >
-          <h2 id="result-preview" className="text-lg font-semibold">
+          <h2 id="result-preview" className="text-lg font-bold">
             이 예산으로 검토 가능한 단지
           </h2>
-          <p className="text-sm">
+          <p className="text-sm text-sub-foreground">
             최근 1년 실거래 가운데 부대비용을 더해 이 예산 안에 드는 곳을 찾지
             못했습니다.
           </p>
           <Link href="/search" className={linkClass}>
             예산과 차이가 작은 곳 보기
+            <ChevronRight aria-hidden className="size-4" />
           </Link>
         </section>
       </PreviewGate>
@@ -68,9 +70,12 @@ export async function BudgetPreview() {
 
   return (
     <PreviewGate budgetManwon={budgetManwon}>
-      <section aria-labelledby="result-preview" className="flex flex-col gap-3">
+      <section
+        aria-labelledby="result-preview"
+        className="flex flex-col gap-3 pt-5 pb-2"
+      >
         <div className="flex flex-col gap-1">
-          <h2 id="result-preview" className="text-lg font-semibold">
+          <h2 id="result-preview" className="text-xl font-bold">
             이 예산으로 검토 가능한 단지
           </h2>
           <p className="text-sm text-muted-foreground tabular-nums">
@@ -90,6 +95,7 @@ export async function BudgetPreview() {
         </ul>
         <Link href="/search" className={linkClass}>
           {preview.total}곳 전체 보기
+          <ChevronRight aria-hidden className="size-4" />
         </Link>
       </section>
     </PreviewGate>

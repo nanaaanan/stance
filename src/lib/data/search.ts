@@ -178,6 +178,28 @@ export async function getGroupsOfComplexes(
   return rows === null ? { ok: false, code: 'bad_row' } : { ok: true, rows }
 }
 
+export type ComplexCoord = { aptSeq: string; lat: number; lon: number }
+
+// 단지 여러 곳의 좌표. 좌표가 없는 단지는 결과에 없음
+//   - 지도는 없어도 되는 장식이라 실패하면 빈 목록
+export async function getComplexCoords(
+  supabase: SupabaseClient<Database>,
+  aptSeqs: readonly string[],
+): Promise<ComplexCoord[]> {
+  if (aptSeqs.length === 0) return []
+  const { data, error } = await supabase
+    .from('complex')
+    .select('apt_seq,lat,lon')
+    .in('apt_seq', [...aptSeqs])
+    .not('lat', 'is', null)
+  if (error) return []
+  return data.flatMap((row) =>
+    row.lat === null || row.lon === null
+      ? []
+      : [{ aptSeq: row.apt_seq, lat: row.lat, lon: row.lon }],
+  )
+}
+
 // 최근 1년 유효 거래가 많은 줄부터
 //   - gt 조건을 빼지 말 것
 //     - 뷰는 통계가 없는 단지도 내보냄

@@ -7,7 +7,7 @@ export function BudgetUnsetNote() {
       <StateNote state={{ kind: 'budget_unset' }} />
       <Link
         href="/onboarding"
-        className="tap-area text-sm font-medium underline underline-offset-4"
+        className="tap-area text-sm font-semibold text-primary-soft-foreground underline underline-offset-4"
       >
         예산 계산하기
       </Link>
